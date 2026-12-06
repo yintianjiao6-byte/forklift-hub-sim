@@ -144,8 +144,8 @@ function cycleTouchMode() {
   resetActiveInputs();
   showToast(
     state.touchMode === 'lever'
-      ? '🎛️ 推杆模式：左滑转向，右推前进/倒车'
-      : '🕹️ 摇杆模式：左360°指哪开哪，右叉货/倒车',
+      ? '🚦 推杆模式：左滑转向，右推前进/倒车'
+      : '🎮 摇杆模式：左360°指哪开哪，右叉货/倒车',
     'warn'
   );
 }
@@ -947,7 +947,7 @@ function updateEffects(dt) {
       if (bay && bay.id === top.id) {
         state.actionPrompt = { text: '✅ 已对准 ' + bay.id + '！点【卸货】立赚 +¥10', color: '#4ade80' };
       } else if (bay) {
-        state.actionPrompt = { text: '⚠️ 这里是 ' + bay.id + '，请先送顶层【' + top.id + '】', color: '#f87171' };
+        state.actionPrompt = { text: '❗ 这里是 ' + bay.id + '，请先送顶层【' + top.id + '】', color: '#f87171' };
       }
     }
   } else {

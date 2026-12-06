@@ -100,7 +100,7 @@ const STATIC_WALLS = [
 
 const DIFFICULTIES = {
   day: {
-    id: 'day', name: '☀️ 白班', shortName: '白班', desc: '2台车·货少路宽',
+    id: 'day', name: '🌞 白班', shortName: '白班', desc: '2台车·货少路宽',
     aiCount: 2, aiSpeedMult: 0.84, workerCount: 3, captainCount: 1, palletStock: 6,
     dualChance: 0.35, farMixChance: 0.25,
     nightLighting: false, peakMode: false,
@@ -134,7 +134,7 @@ const DURATIONS = [
 const CAM_MODES = [
   { id: 'close',    label: '🔍特写' },
   { id: 'normal',   label: '📷标准' },
-  { id: 'overview', label: '🗺全景' }
+  { id: 'overview', label: '🌐全景' }
 ];
 
 const AI_ROUTES = [
@@ -301,7 +301,7 @@ const RANTS_MONEY = [
 
 const TEMPTATION_EVENTS = [
   {
-    btnTitle: '😮‍💨 忍不了，躲角落来一口',
+    btnTitle: '😤 忍不了，躲角落来一口',
     btnDesc: '货垛后面偷偷来一口解解气',
     icon: '🚨',
     title: '触发场区警报 · 游戏结束！',
@@ -310,7 +310,7 @@ const TEMPTATION_EVENTS = [
     alarmBody: '刚躲到货垛后面偷偷来一口，头顶监控探头瞬间爆红！安保队长冲过来当场吊销工牌，本班次计件工资全部泡汤！'
   },
   {
-    btnTitle: '🗣️ 找隔壁车手唠会儿八卦',
+    btnTitle: '💬 找隔壁车手唠会儿八卦',
     btnDesc: '停通道中间鸣笛打招呼顺便吐槽',
     icon: '📢',
     title: '吐槽被传到大群 · 游戏结束！',
@@ -337,9 +337,9 @@ const TEMPTATION_EVENTS = [
     alarmBody: '你刚打起呼噜，巡检组长带着督导站在车门口给你录了 15 秒特写！全区通报批评，工牌暂扣，今天白干！'
   },
   {
-    btnTitle: '❄️ 溜进办公室蹭空调喝水',
+    btnTitle: '💨 溜进办公室蹭空调喝水',
     btnDesc: '进去吹两分钟顺便摸个鱼',
-    icon: '❄️',
+    icon: '💨',
     title: '擅离岗位撞见领导 · 游戏结束！',
     sub: '分拨经理正在办公室开巡查视频会',
     alarmHead: '🚨 滴——呜—— 高峰期严禁无故离岗！',

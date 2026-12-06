@@ -113,7 +113,7 @@ function drawTopHUD(g, W, layout) {
   // Row 2: Action buttons strip (below capsule)
   const btns = [
     { label: CAM_MODES[state.camModeIndex].label, active: CAM_MODES[state.camModeIndex].id !== 'overview', onTap: eng.cycleCamera },
-    { label: state.touchMode === 'lever' ? '🎛️推杆' : '🕹️摇杆', active: true, onTap: eng.cycleTouchMode },
+    { label: state.touchMode === 'lever' ? '🚦推杆' : '🎮摇杆', active: true, onTap: eng.cycleTouchMode },
     { label: sfx.enabled ? '🔊音效' : '🔇静音', active: sfx.enabled, onTap: eng.toggleSound },
     { label: '📋菜单', active: false, onTap: eng.showMenu }
   ];
@@ -448,7 +448,7 @@ function drawForkButton(g, x, y, w, h, isCarrying, canPick, canDrop) {
   g.fillStyle = glow ? '#ffffff' : '#0f172a';
   g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = 'bold 20px sans-serif';
-  g.fillText(isCarrying ? '⬇️' : '📦', x + w / 2, y + h * 0.36);
+  g.fillText(isCarrying ? '📥' : '📦', x + w / 2, y + h * 0.36);
   g.font = 'bold 12.5px sans-serif';
   g.fillText(isCarrying ? '卸货' : '叉货', x + w / 2, y + h * 0.72);
 }
@@ -838,7 +838,7 @@ function drawShiftEndModal(g, W, H, layout) {
   roundRectPath(g, rx, cy, halfW, 42, 10);
   g.fill(); g.stroke();
   g.fillStyle = '#bae6fd';
-  g.fillText('🖼️ 查看战绩长图', rx + halfW / 2, cy + 21.5);
+  g.fillText('📸 查看战绩长图', rx + halfW / 2, cy + 21.5);
   addBtn(rx, cy, halfW, 42, () => eng.previewPosterInWeChat(false));
   cy += 52;
 
@@ -955,7 +955,7 @@ function drawGameOverModal(g, W, H, layout) {
   roundRectPath(g, rx, cy, halfW, 42, 10);
   g.fill(); g.stroke();
   g.fillStyle = '#bae6fd';
-  g.fillText('🖼️ 翻车通报长图', rx + halfW / 2, cy + 21.5);
+  g.fillText('📸 翻车通报长图', rx + halfW / 2, cy + 21.5);
   addBtn(rx, cy, halfW, 42, () => eng.previewPosterInWeChat(true));
   cy += 52;
 
