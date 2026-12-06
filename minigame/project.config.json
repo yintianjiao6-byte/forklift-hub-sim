@@ -24,11 +24,27 @@
     },
     "bundle": false,
     "useIsolateContext": true,
-    "useCompilerModule": true
+    "useCompilerModule": true,
+    "compileWorklet": false,
+    "packNpmManually": false,
+    "packNpmRelationList": [],
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "localPlugins": false,
+    "disableUseStrict": false,
+    "useCompilerPlugins": false,
+    "condition": false
   },
   "compileType": "game",
   "libVersion": "3.3.4",
   "appid": "wx71620415964df96d",
   "projectname": "%E5%88%86%E6%8B%A8%E5%8F%89%E8%BD%A6%E5%A4%A7%E4%BD%9C%E6%88%98",
-  "condition": {}
+  "condition": {},
+  "simulatorPluginLibVersion": {},
+  "packOptions": {
+    "ignore": [],
+    "include": []
+  },
+  "isGameTourist": false,
+  "editorSetting": {}
 }

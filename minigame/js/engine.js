@@ -41,7 +41,7 @@ function storeSet(key, val) {
 
 const BEST_KEY_PREFIX = 'forklift_hub_best_v1_';
 const CHAR_KEY = 'forklift_hub_char_v1';
-const TOUCH_MODE_KEY = 'forklift_touch_mode_v1';
+const TOUCH_MODE_KEY = 'forklift_touch_mode_v2';
 
 function getBestMoney(diffId) {
   const raw = storeGet(BEST_KEY_PREFIX + (diffId || state.difficulty), 0);
@@ -56,8 +56,8 @@ function getSavedCharId() {
   return CHAR_MAP[id] ? id : 'dazhuang';
 }
 function getSavedTouchMode() {
-  const m = storeGet(TOUCH_MODE_KEY, 'lever');
-  return (m === 'lever' || m === 'joystick') ? m : 'lever';
+  const m = storeGet(TOUCH_MODE_KEY, 'joystick');
+  return (m === 'lever' || m === 'joystick') ? m : 'joystick';
 }
 
 // =========================================================================
@@ -872,7 +872,7 @@ function updateWorkers(dt) {
         p.hitCooldown = 0.8;
         spawnParticles(wx, wy, '#facc15', 14);
         spawnParticles(wx, wy, '#ffffff', 8);
-        addViolation('💀 ' + wname + '被撞没了', pickRand(RANTS_WORKER_HIT), wx, wy);
+        addViolation('💥 ' + wname + '被撞了', pickRand(RANTS_WORKER_HIT), wx, wy);
       }
     }
   }
@@ -992,12 +992,11 @@ function buildSharePayload(isAlarm) {
   const img = createShareCard(state, isAlarm);
   let title;
   if (isAlarm) {
-    const ev = state.currentTemptation || TEMPTATION_EVENTS[0];
-    title = '🚨 我用【' + ch.name + '】跑' + d.shortName + '刚赚¥' + state.money + '，因“' + ev.btnTitle + '”触发警报翻车了！';
+    title = '分拨叉车大作战｜我用【' + ch.name + '】跑' + d.shortName + '完成' + state.deliveredCount + '票，结果意外翻车了！';
   } else if (state.money > 0) {
-    title = '🚜 我化身【' + ch.title + '·' + ch.name + '】跑' + d.shortName + '赚了 ¥' + state.money + '，敢来挑战我的工资单吗？';
+    title = '分拨叉车大作战｜我化身【' + ch.title + '·' + ch.name + '】跑' + d.shortName + '拿下' + state.money + '分（' + state.deliveredCount + '票），来挑战！';
   } else {
-    title = '🚜 分拨叉车大作战！选个打工人角色来比比一班能赚多少个十块！';
+    title = '分拨叉车大作战｜5大打工人角色任选，来比比谁是分拨车神！';
   }
   return img ? { title, imageUrl: img } : { title };
 }

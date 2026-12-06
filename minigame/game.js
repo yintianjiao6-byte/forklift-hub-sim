@@ -58,7 +58,7 @@ if (typeof wx.onWindowResize === 'function') {
 // Enable native WeChat sharing menu (Friends + Moments)
 try {
   if (typeof wx.showShareMenu === 'function') {
-    wx.showShareMenu({ withShareTicket: true, menus: ['shareAppMessage', 'shareTimeline'] });
+    wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
   }
   if (typeof wx.onShareAppMessage === 'function') {
     wx.onShareAppMessage(() => eng.buildSharePayload(eng.state.phase === 'gameover'));
