@@ -162,6 +162,12 @@
     animation: pulseDanger 0.6s infinite;
   }
   .stat-chip.timer.urgent .v { color: #fca5a5; }
+  .stat-chip.timer.skip-flash {
+    border-color: rgba(250, 204, 21, 0.95);
+    background: rgba(245, 158, 11, 0.32);
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .stat-chip.timer.skip-flash .v { color: #fde047; }
   .stat-chip.money .v { color: var(--yellow); }
   .stat-chip.viol .v { color: #4ade80; }
   .stat-chip.viol.warn .v { color: #fbbf24; }
@@ -902,7 +908,7 @@
           <div class="m-icon" style="background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;">🚨</div>
           <div>
             <h2>违规次数过多（已扣满 10 分）</h2>
-            <p>监控系统已强制锁车，班次倒计时仍在继续！</p>
+            <p>车载监控已自动锁车，等待设备解锁需耗时 3 秒</p>
           </div>
         </div>
 
@@ -912,8 +918,8 @@
 
         <div class="choice-grid" id="viol-choices">
           <button class="choice-btn rest" id="btn-choose-rest">
-            <span class="ct">😮‍💨 休息一下（3秒）</span>
-            <span class="cd">原地休息 3 秒，违规清零继续赚钱</span>
+            <span class="ct">🔓 等待设备解锁（3秒）</span>
+            <span class="cd">自动快进 3 秒解锁耗时 · 违规清零立刻复工</span>
           </button>
           <button class="choice-btn smoke" id="btn-choose-smoke">
             <span class="ct" id="tempt-title">🚬 忍不了，来一根</span>
@@ -2835,45 +2841,40 @@
   }
 
   function chooseRest() {
-    document.getElementById('viol-choices').style.display = 'none';
-    const box = document.getElementById('rest-countdown-box');
-    const secEl = document.getElementById('rest-sec');
-    const msgEl = document.getElementById('rest-msg');
-    box.style.display = 'block';
+    if (state.phase !== 'violation') return;
+    if (state.restTimerId) { clearInterval(state.restTimerId); state.restTimerId = null; }
+    document.getElementById('overlay-violation').classList.add('hidden');
 
-    const msgs = [
-      '强制休息 3 秒中... 喝口冰红茶消消气...',
-      '深呼吸，为了 10 块钱一票忍了...',
-      '马上解锁，继续抢时间赚钱！'
-    ];
-    let left = 3;
-    secEl.textContent = left;
-    msgEl.textContent = msgs[0];
+    // Simulate 3s device unlock time via instant shift-clock advance (zero real-time waiting!)
+    state.violations = 0;
+    state.timeLeft = Math.max(0, state.timeLeft - 3);
+    state.player.speed = 0;
+    state.player.hitCooldown = 1.2;
+    state.player.vehicleInvuln = 3.0;
 
-    state.restTimerId = setInterval(() => {
-      left--;
-      if (state.phase !== 'violation') {
-        clearInterval(state.restTimerId);
-        state.restTimerId = null;
-        return;
-      }
-      if (left <= 0) {
-        clearInterval(state.restTimerId);
-        state.restTimerId = null;
-        state.violations = 0;
-        state.player.speed = 0;
-        state.player.hitCooldown = 1.2;
-        state.player.vehicleInvuln = 3.0;
-        state.phase = 'playing';
-        sfx.bgmSetDuck(false);
-        document.getElementById('overlay-violation').classList.add('hidden');
-        updateHUD();
-        sayPlayer('休息完了，违规清零！继续赚十块！', false);
-      } else {
-        secEl.textContent = left;
-        msgEl.textContent = msgs[3 - left] || msgs[0];
-      }
-    }, 1000);
+    const timerChip = document.getElementById('chip-timer');
+    if (timerChip) {
+      timerChip.classList.add('skip-flash');
+      clearTimeout(timerChip._flashTimer);
+      timerChip._flashTimer = setTimeout(() => timerChip.classList.remove('skip-flash'), 900);
+    }
+
+    if (state.timeLeft <= 0) {
+      updateHUD();
+      finishShiftTimeUp();
+      return;
+    }
+
+    state.phase = 'playing';
+    sfx.bgmSetDuck(false);
+    sfx.playPickup();
+    if (state.timeLeft <= 30 && !state.warned30s) {
+      state.warned30s = true;
+      sfx.bgmSetHurry(true);
+    }
+    addFloatText(state.player.x, state.player.y - 26, '🔓 设备已解锁（耗时 3s）', '#fde047');
+    updateHUD();
+    sayPlayer('等了3秒终于解锁了，违规清零继续赚十块！', false);
   }
 
   function chooseSmoke() {
@@ -3395,9 +3396,9 @@
   }
 
   function updateShiftTimer(dt) {
-    if (state.phase !== 'playing' && state.phase !== 'violation') return;
+    if (state.phase !== 'playing') return;
     state.timeLeft = Math.max(0, state.timeLeft - dt);
-    if (state.timeLeft <= 30 && !state.warned30s && state.phase === 'playing') {
+    if (state.timeLeft <= 30 && !state.warned30s) {
       state.warned30s = true;
       sfx.bgmSetHurry(true);
       showToast('⏰ 最后 30 秒冲刺！多卸一票多赚十块！', 'warn');
@@ -4898,7 +4899,6 @@
       updateEffects(dt);
       updateHUD();
     } else if (state.phase === 'violation') {
-      updateShiftTimer(dt);
       updateHUD();
     } else {
       state.beaconPhase += dt * 5;
