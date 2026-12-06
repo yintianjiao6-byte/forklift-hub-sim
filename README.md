@@ -82,6 +82,11 @@ python3 -m http.server 8080 --bind 0.0.0.0
 # 浏览器访问 http://localhost:8080/
 ```
 
+### 微信小游戏版（`minigame/`）
+本项目已同步提供**纯原生 Canvas 微信小游戏版本《分拨叉车大作战》**（零 DOM/外部依赖、总包体约 176 KB、默认竖屏与 360° 摇杆操控，支持原生微信群动态战绩卡片转发与 `wx.createWebAudioContext` 动态合成 BGM）：
+1. 打开 **微信开发者工具** → 选择 **小游戏** → **导入项目**；
+2. 目录选择本项目下的 `minigame/` 文件夹，填入你的小游戏 AppID 即可运行预览或上传提审。
+
 ### 部署上线
 - **GitHub Pages**：在仓库 `Settings → Pages` 选择 `main` 分支根目录即可获得免费 HTTPS 在线地址。
 - **自有服务器 / 静态托管**：只需上传单个 `index.html` 至任意 Nginx / EdgeOne Pages / Vercel / Cloudflare Pages 即可运行。
@@ -92,7 +97,11 @@ python3 -m http.server 8080 --bind 0.0.0.0
 
 ```text
 forklift-hub-sim/
-├── index.html                        # 游戏完整源码（HTML + CSS + Canvas 引擎 + WebAudio BGM + QR 编码器）
+├── index.html                        # H5 网页版完整单文件源码（HTML + CSS + Canvas + WebAudio + QR）
+├── minigame/                         # 微信小游戏《分拨叉车大作战》原生全 Canvas 工程
+│   ├── game.js                       # 小游戏入口、安全区/胶囊适配、多点触控与原生分享注册
+│   ├── game.json / project.config.json
+│   └── js/                           # config / audio / avatar / engine / render_world / ui 模块
 ├── README.md                         # 项目与游戏玩法说明
 ├── .gitignore                        # 忽略大体积中间音视频渲染产物
 └── promo/                            # 9:16 竖屏宣传视频制作源码与关键帧预览
