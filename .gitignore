@@ -1,0 +1,12 @@
+# macOS metadata
+.DS_Store
+
+# Promo intermediate & large rendered media assets
+promo/audio/*.wav
+promo/audio/lines/
+promo/audio/demos/
+promo/output/*.mp4
+
+# Logs & temp files
+*.log
+*.tmp
