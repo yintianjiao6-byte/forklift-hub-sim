@@ -490,18 +490,79 @@
   .m-head h2 { font-size: 18px; font-weight: 900; }
   .m-head p { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
 
+  .char-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    margin-bottom: 9px;
+  }
+  .char-btn {
+    background: rgba(30, 41, 59, 0.78);
+    border: 2px solid rgba(148, 163, 184, 0.22);
+    border-radius: 11px;
+    padding: 6px 2px 5px;
+    color: #cbd5e1;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    transition: transform 0.12s, border-color 0.15s, background 0.15s;
+  }
+  .char-btn:active { transform: scale(0.95); }
+  .char-btn.selected {
+    border-color: var(--char-accent, var(--yellow));
+    background: rgba(250, 204, 21, 0.14);
+    color: #fff;
+    box-shadow: 0 0 12px rgba(250, 204, 21, 0.22);
+  }
+  .char-avatar-cv {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    display: block;
+    background: #0f172a;
+  }
+  .char-name {
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .char-tag {
+    font-size: 9px;
+    color: var(--muted);
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .char-btn.selected .char-tag { color: #fef08a; }
+
   .hero-badge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     background: linear-gradient(135deg, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.92));
     border: 1px solid rgba(250, 204, 21, 0.32);
     border-left: 4px solid var(--yellow);
     border-radius: 10px;
-    padding: 9px 12px;
+    padding: 9px 11px;
     margin-bottom: 10px;
   }
+  .hero-avatar-cv {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: block;
+    border: 2px solid rgba(250, 204, 21, 0.65);
+    background: #0f172a;
+  }
+  .hero-info { flex: 1; min-width: 0; }
   .hero-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 6px;
     margin-bottom: 4px;
     font-size: 12px;
     font-weight: 900;
@@ -515,10 +576,11 @@
     border: 1px solid rgba(250, 204, 21, 0.4);
     color: #fde047;
     font-family: ui-monospace, monospace;
+    flex-shrink: 0;
   }
   .hero-bio {
-    font-size: 11.5px;
-    line-height: 1.48;
+    font-size: 11px;
+    line-height: 1.45;
     color: #cbd5e1;
   }
 
@@ -665,7 +727,7 @@
     </div>
 
     <div class="top-btns">
-      <button class="tbtn active" id="btn-cam">🔍 特写</button>
+      <button class="tbtn active" id="btn-cam">📷 标准</button>
       <button class="tbtn active" id="btn-touch">🎛️ 推杆</button>
       <button class="tbtn active" id="btn-sound">🔊</button>
       <button class="tbtn" id="btn-menu">菜单</button>
@@ -756,13 +818,17 @@
           </div>
         </div>
 
-        <div class="hero-badge">
-          <div class="hero-top">
-            <span>👷 主角：李大壮 · 平衡重叉车手</span>
-            <span class="id-tag">工号 9527</span>
-          </div>
-          <div class="hero-bio">
-            刚交完房租花呗还差八百，老家彩礼还没着落，全靠今晚在分拨多叉几托货——每送对一票赚 <b style="color:#facc15;">10 块钱</b>！通道窄、车流密、红马甲队长还爱巡场扣分，稳住方向盘，干就完了！
+        <div class="section-label">选择你的打工人角色（公平竞技 · 专属头像晒战绩）</div>
+        <div class="char-grid" id="char-selector"></div>
+
+        <div class="hero-badge" id="hero-badge">
+          <canvas class="hero-avatar-cv" id="hero-avatar-cv" width="112" height="112"></canvas>
+          <div class="hero-info">
+            <div class="hero-top">
+              <span id="hero-name">李大壮 · 攒钱老实人</span>
+              <span class="id-tag" id="hero-id-tag">工号 9527</span>
+            </div>
+            <div class="hero-bio" id="hero-bio"></div>
           </div>
         </div>
 
@@ -1835,6 +1901,380 @@
     return 'lever';
   }
 
+  const CHAR_KEY = 'forklift_hub_char_v1';
+  const CHARACTERS = [
+    {
+      id: 'dazhuang', name: '李大壮', jobId: '9527', shortTag: '攒钱哥', title: '攒钱老实人',
+      accent: '#facc15', bg1: '#3b2f12', bg2: '#1e293b',
+      forkliftColor: '#facc15', helmetColor: '#facc15', vestColor: '#22c55e',
+      bio: '刚交完房租花呗还差八百，老家彩礼还没着落，全靠在分拨多叉几托货——每送对一票赚 ¥10，稳住方向盘干就完了！',
+      startLine: '工号9527李大壮打卡上班！房租花呗全指望这班多赚十块了，冲！',
+      rants: ['房租月底就到期了，再多叉十板货！', '一票十块，再拉两板晚饭加个鸡腿！'],
+      posterQuote: '💬 “为了十块钱一票，我在分拨中心稳住了方向盘！”',
+      alarmQuote: '💬 “完蛋，房租还没赚够怎么就先拉警报了！”'
+    },
+    {
+      id: 'xiaoma', name: '程小码', jobId: '3500', shortTag: '前P7', title: '大厂毕业转行',
+      accent: '#38bdf8', bg1: '#0c2d48', bg2: '#172554',
+      forkliftColor: '#38bdf8', helmetColor: '#38bdf8', vestColor: '#f59e0b',
+      bio: '35岁前互联网P7，受够了周报、对齐和OKR，转行开平衡重叉车：这里不用写PPT，卸一板立结十块，真香！',
+      startLine: '工号3500程小码上线！不用写周报和PPT，卸货立结十块真香！',
+      rants: ['这分拨动线设计得比我们老项目代码还像屎山！', '开叉车比改需求快乐多了，卸完就给十块不画饼！'],
+      posterQuote: '💬 “35岁大厂毕业转行开叉车，月台比工位香多了！”',
+      alarmQuote: '💬 “以前线上出P0，现在分拨拉火警，手气真绝！”'
+    },
+    {
+      id: 'sasa', name: '林飒飒', jobId: '0088', shortTag: '女车神', title: '分拨女车神',
+      accent: '#f472b6', bg1: '#4a1235', bg2: '#1e1b4b',
+      forkliftColor: '#f472b6', helmetColor: '#f472b6', vestColor: '#facc15',
+      bio: '谁说女生开不好平衡重？一把丝滑倒库不蹭墙，全仓大老爷们都在旁边直呼“姐稳点”，今天照样卷翻全场！',
+      startLine: '工号0088林飒飒发车！看姐怎么一把丝滑倒库惊呆全仓！',
+      rants: ['让让让让！姐这一把甩尾入库帅不帅？', '全仓大老爷们别光看呀，手速跟上姐的节奏！'],
+      posterQuote: '💬 “全分拨唯一一把倒库不蹭墙的女车神，不服来战！”',
+      alarmQuote: '💬 “女车神也有翻车的一天，姐妹们千万替我保密！”'
+    },
+    {
+      id: 'baibai', name: '王摆摆', jobId: '00后', shortTag: '00后', title: '整顿分拨官',
+      accent: '#a78bfa', bg1: '#2e1065', bg2: '#0f172a',
+      forkliftColor: '#a78bfa', helmetColor: '#34d399', vestColor: '#38bdf8',
+      bio: '00后主打一个绝不内耗，队长画大饼左耳进右耳出；先赚够今晚火锅钱，到点准时跑路，谁也别想让我白干！',
+      startLine: '00后王摆摆到岗！主打一个绝不内耗，先赚够火锅钱再说！',
+      rants: ['队长画的大饼我可不吃，只认十块钱现结！', '主打一个绝不内耗，赚够火锅钱准时下班！'],
+      posterQuote: '💬 “00后整顿分拨：绝不内耗，先赚顿火锅钱就撤！”',
+      alarmQuote: '💬 “才摸鱼一秒就拉警报？这破班不上也罢！”'
+    },
+    {
+      id: 'laopao', name: '张老炮', jobId: '0001', shortTag: '老司机', title: '二十年扫地僧',
+      accent: '#fb923c', bg1: '#431407', bg2: '#1c1917',
+      forkliftColor: '#fb923c', helmetColor: '#f97316', vestColor: '#fde047',
+      bio: '开叉车二十年的分拨扫地僧，场里哪块地砖翘边闭眼都门清；年轻人别毛躁，稳中求快才是真车神！',
+      startLine: '工号0001张老炮出山！开了二十年叉车，年轻人看着点！',
+      rants: ['年轻人别急，稳中求快才是二十年老司机的精髓！', 'B区那块地砖十年前就翘边了，我闭眼都绕得开！'],
+      posterQuote: '💬 “二十年老炮出山，这波计件时薪年轻人学着点！”',
+      alarmQuote: '💬 “开了二十年叉车，晚节不保栽在摸鱼上了！”'
+    }
+  ];
+  const CHAR_MAP = Object.fromEntries(CHARACTERS.map(c => [c.id, c]));
+  function getSavedCharId() {
+    try {
+      const id = localStorage.getItem(CHAR_KEY);
+      if (id && CHAR_MAP[id]) return id;
+    } catch (_) {}
+    return 'dazhuang';
+  }
+  function getCurrentChar() {
+    return CHAR_MAP[state.characterId] || CHARACTERS[0];
+  }
+
+  // Hand-crafted vector-style Canvas cartoon portrait renderer (used on start cards + share poster!)
+  function drawCharacterAvatar(g, charId, cx, cy, r) {
+    const ch = CHAR_MAP[charId] || CHARACTERS[0];
+    g.save();
+    g.beginPath();
+    g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.clip();
+
+    // Backdrop radial gradient
+    const bg = g.createRadialGradient(cx, cy - r * 0.25, r * 0.1, cx, cy, r);
+    bg.addColorStop(0, ch.bg1);
+    bg.addColorStop(1, ch.bg2);
+    g.fillStyle = bg;
+    g.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+    // Subtle highlight ring
+    g.fillStyle = ch.accent;
+    g.globalAlpha = 0.12;
+    g.beginPath(); g.arc(cx, cy - r * 0.18, r * 0.72, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = 1;
+
+    const u = r / 50; // normalized design unit (r=50 -> u=1)
+
+    // Ponytail behind head for 林飒飒
+    if (charId === 'sasa') {
+      g.fillStyle = '#1e1b4b';
+      g.beginPath();
+      g.moveTo(cx + 16 * u, cy - 16 * u);
+      g.quadraticCurveTo(cx + 42 * u, cy - 12 * u, cx + 38 * u, cy + 20 * u);
+      g.quadraticCurveTo(cx + 26 * u, cy + 12 * u, cx + 20 * u, cy + 2 * u);
+      g.closePath();
+      g.fill();
+      g.fillStyle = '#f472b6';
+      g.beginPath(); g.arc(cx + 20 * u, cy - 12 * u, 4.5 * u, 0, Math.PI * 2); g.fill();
+    }
+
+    // Shoulders & Hi-Vis Safety Vest
+    const shirtColor = charId === 'xiaoma' ? '#1d4ed8' : (charId === 'sasa' ? '#1f2937' : (charId === 'laopao' ? '#334155' : '#0f172a'));
+    g.fillStyle = shirtColor;
+    g.beginPath();
+    g.ellipse(cx, cy + 44 * u, 36 * u, 24 * u, 0, Math.PI, Math.PI * 2);
+    g.fill();
+
+    // Plaid lines on 程小码's shirt
+    if (charId === 'xiaoma') {
+      g.strokeStyle = 'rgba(147,197,253,0.45)';
+      g.lineWidth = 1.6 * u;
+      for (let px = -24; px <= 24; px += 8) {
+        g.beginPath(); g.moveTo(cx + px * u, cy + 22 * u); g.lineTo(cx + px * u, cy + 50 * u); g.stroke();
+      }
+      g.beginPath(); g.moveTo(cx - 32 * u, cy + 36 * u); g.lineTo(cx + 32 * u, cy + 36 * u); g.stroke();
+    }
+
+    // Safety vest panels
+    g.fillStyle = ch.vestColor;
+    g.beginPath();
+    g.moveTo(cx - 28 * u, cy + 52 * u);
+    g.lineTo(cx - 21 * u, cy + 23 * u);
+    g.lineTo(cx - 9 * u, cy + 23 * u);
+    g.lineTo(cx - 6 * u, cy + 52 * u);
+    g.closePath();
+    g.fill();
+    g.beginPath();
+    g.moveTo(cx + 28 * u, cy + 52 * u);
+    g.lineTo(cx + 21 * u, cy + 23 * u);
+    g.lineTo(cx + 9 * u, cy + 23 * u);
+    g.lineTo(cx + 6 * u, cy + 52 * u);
+    g.closePath();
+    g.fill();
+
+    // Silver reflective stripes on vest
+    g.fillStyle = '#e2e8f0';
+    g.fillRect(cx - 24 * u, cy + 34 * u, 16 * u, 4 * u);
+    g.fillRect(cx + 8 * u, cy + 34 * u, 16 * u, 4 * u);
+
+    // Neck & Ears
+    const skin = charId === 'sasa' ? '#fde2d2' : (charId === 'xiaoma' ? '#fce5d4' : (charId === 'laopao' ? '#eab68a' : '#f7cfa8'));
+    g.fillStyle = skin;
+    g.fillRect(cx - 7 * u, cy + 14 * u, 14 * u, 14 * u);
+    g.beginPath();
+    g.arc(cx - 21 * u, cy + 2 * u, 5.5 * u, 0, Math.PI * 2);
+    g.arc(cx + 21 * u, cy + 2 * u, 5.5 * u, 0, Math.PI * 2);
+    g.fill();
+
+    // Neck headphones for 王摆摆
+    if (charId === 'baibai') {
+      g.strokeStyle = '#34d399';
+      g.lineWidth = 4 * u;
+      g.beginPath();
+      g.arc(cx, cy + 24 * u, 15 * u, 0.2, Math.PI - 0.2);
+      g.stroke();
+      g.fillStyle = '#0f172a';
+      g.beginPath();
+      g.roundRect(cx - 19 * u, cy + 24 * u, 7 * u, 11 * u, 3 * u);
+      g.roundRect(cx + 12 * u, cy + 24 * u, 7 * u, 11 * u, 3 * u);
+      g.fill();
+    }
+
+    // Face shape
+    g.fillStyle = skin;
+    g.beginPath();
+    g.ellipse(cx, cy + 1 * u, 21.5 * u, 22.5 * u, 0, 0, Math.PI * 2);
+    g.fill();
+
+    // Stubble for 张老炮
+    if (charId === 'laopao') {
+      g.fillStyle = 'rgba(51,65,85,0.28)';
+      g.beginPath();
+      g.arc(cx, cy + 6 * u, 18.5 * u, 0.18 * Math.PI, 0.82 * Math.PI);
+      g.fill();
+    }
+
+    // Rosy cheeks for 林飒飒 & 李大壮
+    if (charId === 'sasa' || charId === 'dazhuang') {
+      g.fillStyle = charId === 'sasa' ? 'rgba(244,114,182,0.34)' : 'rgba(249,115,22,0.22)';
+      g.beginPath();
+      g.ellipse(cx - 12 * u, cy + 6 * u, 5 * u, 3 * u, 0, 0, Math.PI * 2);
+      g.ellipse(cx + 12 * u, cy + 6 * u, 5 * u, 3 * u, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // Hair peeking beneath helmet
+    if (charId === 'sasa') {
+      g.fillStyle = '#1e1b4b';
+      g.beginPath();
+      g.moveTo(cx - 22 * u, cy - 4 * u);
+      g.quadraticCurveTo(cx - 14 * u, cy - 17 * u, cx - 2 * u, cy - 9 * u);
+      g.quadraticCurveTo(cx + 12 * u, cy - 17 * u, cx + 22 * u, cy - 4 * u);
+      g.lineTo(cx + 22 * u, cy - 16 * u);
+      g.lineTo(cx - 22 * u, cy - 16 * u);
+      g.closePath();
+      g.fill();
+    } else if (charId === 'baibai') {
+      // Cool dyed purple-silver bangs
+      g.fillStyle = '#c4b5fd';
+      g.beginPath();
+      g.moveTo(cx - 22 * u, cy - 6 * u);
+      g.lineTo(cx - 10 * u, cy - 1 * u);
+      g.lineTo(cx - 3 * u, cy - 8 * u);
+      g.lineTo(cx + 7 * u, cy - 1 * u);
+      g.lineTo(cx + 22 * u, cy - 8 * u);
+      g.lineTo(cx + 20 * u, cy - 19 * u);
+      g.lineTo(cx - 20 * u, cy - 19 * u);
+      g.closePath();
+      g.fill();
+    } else if (charId === 'xiaoma') {
+      g.fillStyle = '#1e293b';
+      g.fillRect(cx - 21 * u, cy - 13 * u, 4 * u, 9 * u);
+      g.fillRect(cx + 17 * u, cy - 13 * u, 4 * u, 9 * u);
+    } else if (charId === 'laopao') {
+      g.fillStyle = '#64748b';
+      g.fillRect(cx - 21 * u, cy - 12 * u, 4 * u, 11 * u);
+      g.fillRect(cx + 17 * u, cy - 12 * u, 4 * u, 11 * u);
+    }
+
+    // Eyes, Eyebrows & Eyewear
+    if (charId === 'laopao') {
+      // Cool dark aviator sunglasses
+      g.fillStyle = '#0f172a';
+      g.strokeStyle = '#f59e0b';
+      g.lineWidth = 1.6 * u;
+      g.beginPath();
+      g.roundRect(cx - 17 * u, cy - 6 * u, 15 * u, 10 * u, 3.5 * u);
+      g.roundRect(cx + 2 * u, cy - 6 * u, 15 * u, 10 * u, 3.5 * u);
+      g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(cx - 2 * u, cy - 2 * u); g.lineTo(cx + 2 * u, cy - 2 * u); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.45)';
+      g.lineWidth = 1.5 * u;
+      g.beginPath();
+      g.moveTo(cx - 14 * u, cy - 3 * u); g.lineTo(cx - 9 * u, cy + 1 * u);
+      g.moveTo(cx + 5 * u, cy - 3 * u); g.lineTo(cx + 10 * u, cy + 1 * u);
+      g.stroke();
+    } else {
+      // Eyebrows
+      g.strokeStyle = '#1e293b';
+      g.lineWidth = (charId === 'dazhuang' ? 3.2 : 2.1) * u;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(cx - 13 * u, cy - 7 * u); g.lineTo(cx - 5 * u, cy - (charId === 'baibai' ? 6 : 8) * u);
+      g.moveTo(cx + 5 * u, cy - (charId === 'baibai' ? 6 : 8) * u); g.lineTo(cx + 13 * u, cy - 7 * u);
+      g.stroke();
+
+      // Eyes
+      g.fillStyle = '#0f172a';
+      if (charId === 'baibai') {
+        // Unbothered half-lidded cool eyes
+        g.fillRect(cx - 12 * u, cy - 2 * u, 7 * u, 3.2 * u);
+        g.fillRect(cx + 5 * u, cy - 2 * u, 7 * u, 3.2 * u);
+      } else {
+        g.beginPath();
+        g.arc(cx - 8.5 * u, cy - 1 * u, (charId === 'sasa' ? 3.4 : 2.9) * u, 0, Math.PI * 2);
+        g.arc(cx + 8.5 * u, cy - 1 * u, (charId === 'sasa' ? 3.4 : 2.9) * u, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.arc(cx - 7.5 * u, cy - 2.1 * u, 1.1 * u, 0, Math.PI * 2);
+        g.arc(cx + 9.5 * u, cy - 2.1 * u, 1.1 * u, 0, Math.PI * 2);
+        g.fill();
+      }
+
+      // Eyelashes for 林飒飒
+      if (charId === 'sasa') {
+        g.strokeStyle = '#0f172a';
+        g.lineWidth = 1.6 * u;
+        g.beginPath();
+        g.moveTo(cx - 12 * u, cy - 2 * u); g.lineTo(cx - 15 * u, cy - 4 * u);
+        g.moveTo(cx + 12 * u, cy - 2 * u); g.lineTo(cx + 15 * u, cy - 4 * u);
+        g.stroke();
+      }
+
+      // Black-rimmed programmer glasses + tired eye bags for 程小码
+      if (charId === 'xiaoma') {
+        g.strokeStyle = '#0f172a';
+        g.lineWidth = 2.4 * u;
+        g.fillStyle = 'rgba(224,242,254,0.28)';
+        g.beginPath();
+        g.roundRect(cx - 16 * u, cy - 6.5 * u, 13.5 * u, 10.5 * u, 2.5 * u);
+        g.roundRect(cx + 2.5 * u, cy - 6.5 * u, 13.5 * u, 10.5 * u, 2.5 * u);
+        g.fill(); g.stroke();
+        g.beginPath(); g.moveTo(cx - 2.5 * u, cy - 1.5 * u); g.lineTo(cx + 2.5 * u, cy - 1.5 * u); g.stroke();
+      }
+    }
+
+    // Mouth / Expression
+    g.strokeStyle = '#7c2d12';
+    g.lineWidth = 2.2 * u;
+    g.lineCap = 'round';
+    if (charId === 'dazhuang') {
+      // Big honest grin
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.arc(cx, cy + 8.5 * u, 7.5 * u, 0.08 * Math.PI, 0.92 * Math.PI);
+      g.closePath();
+      g.fill(); g.stroke();
+    } else if (charId === 'sasa') {
+      // Confident cute smirk
+      g.strokeStyle = '#be185d';
+      g.beginPath();
+      g.arc(cx, cy + 7.5 * u, 6.5 * u, 0.15 * Math.PI, 0.85 * Math.PI);
+      g.stroke();
+    } else if (charId === 'baibai') {
+      // Cheeky tilted smirk
+      g.beginPath();
+      g.moveTo(cx - 5 * u, cy + 11 * u);
+      g.quadraticCurveTo(cx + 2 * u, cy + 12 * u, cx + 8 * u, cy + 7.5 * u);
+      g.stroke();
+    } else if (charId === 'laopao') {
+      // Mustache + confident grin
+      g.fillStyle = '#334155';
+      g.beginPath();
+      g.ellipse(cx, cy + 8 * u, 9 * u, 2.8 * u, 0, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = '#ffffff';
+      g.beginPath();
+      g.moveTo(cx - 4.5 * u, cy + 12 * u);
+      g.quadraticCurveTo(cx, cy + 14.5 * u, cx + 5.5 * u, cy + 11 * u);
+      g.stroke();
+    } else {
+      // 程小码 wry relieved smile
+      g.beginPath();
+      g.moveTo(cx - 6 * u, cy + 10.5 * u);
+      g.quadraticCurveTo(cx + 1 * u, cy + 13.5 * u, cx + 7 * u, cy + 9 * u);
+      g.stroke();
+    }
+
+    // Safety Helmet (signature look for each character!)
+    g.fillStyle = ch.helmetColor;
+    g.beginPath();
+    g.arc(cx, cy - 11 * u, 24 * u, Math.PI, Math.PI * 2);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = 'rgba(15,23,42,0.55)';
+    g.lineWidth = 1.6 * u;
+    g.stroke();
+
+    // Helmet center crest
+    g.fillStyle = 'rgba(255,255,255,0.28)';
+    g.beginPath();
+    g.roundRect(cx - 5 * u, cy - 35 * u, 10 * u, 18 * u, 4 * u);
+    g.fill();
+
+    // Helmet brim (backwards cap-style offset for 王摆摆!)
+    g.fillStyle = ch.helmetColor;
+    g.beginPath();
+    if (charId === 'baibai') {
+      g.roundRect(cx - 22 * u, cy - 14 * u, 49 * u, 6 * u, 3 * u);
+    } else {
+      g.roundRect(cx - 27 * u, cy - 14 * u, 54 * u, 6.2 * u, 3 * u);
+    }
+    g.fill();
+    g.strokeStyle = 'rgba(15,23,42,0.5)';
+    g.stroke();
+
+    // Goggles perched on helmet for 林飒飒
+    if (charId === 'sasa') {
+      g.fillStyle = '#0f172a';
+      g.fillRect(cx - 23 * u, cy - 22 * u, 46 * u, 4.5 * u);
+      g.fillStyle = '#38bdf8';
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 1.6 * u;
+      g.beginPath();
+      g.roundRect(cx - 15 * u, cy - 25 * u, 13 * u, 9 * u, 4 * u);
+      g.roundRect(cx + 2 * u, cy - 25 * u, 13 * u, 9 * u, 4 * u);
+      g.fill(); g.stroke();
+    }
+
+    g.restore();
+  }
+
   const CAM_MODES = [
     { id: 'close',    label: '🔍 特写' },
     { id: 'normal',   label: '📷 标准' },
@@ -1843,6 +2283,7 @@
 
   const state = {
     phase: 'menu',
+    characterId: getSavedCharId(),
     difficulty: 'night', // 'day' | 'night' | 'd11'
     shiftDuration: 180,
     timeLeft: 180,
@@ -1851,10 +2292,10 @@
     deliveredCount: 0,
     violations: 0,
     totalCollisions: 0,
-    camModeIndex: 0,
+    camModeIndex: 1, // Default: 📷 标准
     touchVisible: isTouchDevice,
     touchMode: getSavedTouchMode(), // 'lever' | 'joystick'
-    cam: { x: 1238, y: 269, zoom: 1.5 },
+    cam: { x: 1238, y: 269, zoom: 1.05 },
     shake: 0,
     beaconPhase: 0,
     elapsed: 0,
@@ -2279,8 +2720,9 @@
     updateCargoCard();
     updateHUD();
     const cfg = DIFFICULTIES[state.difficulty];
+    const ch = getCurrentChar();
     document.getElementById('peak-banner').classList.toggle('show', Boolean(cfg.peakMode));
-    sayPlayer(cfg.startLine, Boolean(cfg.peakMode));
+    sayPlayer(cfg.peakMode ? `🔥 双十一爆仓！${ch.startLine}` : ch.startLine, Boolean(cfg.peakMode));
   }
 
   function hideOverlays() {
@@ -2928,9 +3370,10 @@
       if (state.ambientRantTimer <= 0) {
         state.ambientRantTimer = state.difficulty === 'd11' ? (13 + Math.random() * 6) : (18 + Math.random() * 8);
         if (!state.speechBubble) {
+          const ch = getCurrentChar();
           const pool = state.difficulty === 'd11'
-            ? [...AMBIENT_DRIVER_RANTS, ...D11_EXTRA_RANTS]
-            : AMBIENT_DRIVER_RANTS;
+            ? [...AMBIENT_DRIVER_RANTS, ...D11_EXTRA_RANTS, ...ch.rants]
+            : [...AMBIENT_DRIVER_RANTS, ...ch.rants];
           sayPlayer(pickRand(pool), true);
         }
       }
@@ -3286,7 +3729,8 @@
       g.restore();
     });
 
-    g.fillStyle = isPlayer ? '#facc15' : f.color;
+    const ch = isPlayer ? getCurrentChar() : null;
+    g.fillStyle = isPlayer ? ch.forkliftColor : f.color;
     g.beginPath();
     g.roundRect(-23, -13.5, 39, 27, [10, 4, 4, 10]);
     g.fill();
@@ -3295,9 +3739,9 @@
     g.fillStyle = '#1e293b'; g.fillRect(13, -12.5, 5, 25);
     g.fillStyle = '#1e293b'; g.fillRect(-10, -9.5, 20, 19);
 
-    g.fillStyle = isPlayer ? '#22c55e' : '#38bdf8';
+    g.fillStyle = isPlayer ? ch.vestColor : '#38bdf8';
     g.beginPath(); g.ellipse(-3, 0, 5.2, 7.2, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#fff';
+    g.fillStyle = isPlayer ? ch.helmetColor : '#fff';
     g.beginPath(); g.arc(-2, 0, 4.4, 0, Math.PI * 2); g.fill();
 
     g.strokeStyle = 'rgba(15,23,42,0.85)'; g.lineWidth = 1.8;
@@ -3788,6 +4232,69 @@
     b.classList.toggle('active', m.id !== 'overview');
   }
 
+  function renderHeroCard() {
+    const ch = getCurrentChar();
+    const badge = document.getElementById('hero-badge');
+    badge.style.borderLeftColor = ch.accent;
+    badge.style.borderColor = ch.accent + '55';
+    const cv = document.getElementById('hero-avatar-cv');
+    cv.style.borderColor = ch.accent;
+    const cg = cv.getContext('2d');
+    cg.clearRect(0, 0, cv.width, cv.height);
+    drawCharacterAvatar(cg, ch.id, cv.width / 2, cv.height / 2, cv.width / 2 - 2);
+
+    const nameEl = document.getElementById('hero-name');
+    nameEl.textContent = `${ch.name} · ${ch.title}`;
+    nameEl.style.color = ch.accent;
+    const idEl = document.getElementById('hero-id-tag');
+    idEl.textContent = `工号 ${ch.jobId}`;
+    idEl.style.borderColor = ch.accent + '88';
+    idEl.style.color = ch.accent;
+    document.getElementById('hero-bio').textContent = ch.bio;
+
+    document.querySelectorAll('#char-selector .char-btn').forEach(btn => {
+      const sel = btn.dataset.char === ch.id;
+      btn.classList.toggle('selected', sel);
+      btn.style.setProperty('--char-accent', ch.accent);
+    });
+  }
+
+  function initCharacterSelector() {
+    const host = document.getElementById('char-selector');
+    host.innerHTML = '';
+    CHARACTERS.forEach(ch => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'char-btn';
+      btn.dataset.char = ch.id;
+      btn.style.setProperty('--char-accent', ch.accent);
+
+      const cv = document.createElement('canvas');
+      cv.className = 'char-avatar-cv';
+      cv.width = 88; cv.height = 88;
+      drawCharacterAvatar(cv.getContext('2d'), ch.id, 44, 44, 42);
+
+      const nm = document.createElement('span');
+      nm.className = 'char-name';
+      nm.textContent = ch.name;
+
+      const tg = document.createElement('span');
+      tg.className = 'char-tag';
+      tg.textContent = ch.shortTag;
+
+      btn.appendChild(cv);
+      btn.appendChild(nm);
+      btn.appendChild(tg);
+      btn.addEventListener('click', () => {
+        state.characterId = ch.id;
+        try { localStorage.setItem(CHAR_KEY, ch.id); } catch (_) {}
+        renderHeroCard();
+      });
+      host.appendChild(btn);
+    });
+    renderHeroCard();
+  }
+
   document.querySelectorAll('#diff-selector .dur-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('#diff-selector .dur-btn').forEach(b => b.classList.remove('selected'));
@@ -4147,45 +4654,59 @@
     drawHazardStripe(g, 0, 1138, 750, 22);
 
     const cfg = DIFFICULTIES[state.difficulty];
+    const ch = getCurrentChar();
+    const themeCol = isAlarm ? '#ef4444' : ch.accent;
     g.textAlign = 'center'; g.textBaseline = 'middle';
 
     // Top badge
     g.fillStyle = isAlarm ? 'rgba(239,68,68,0.22)' : 'rgba(250,204,21,0.16)';
-    g.strokeStyle = isAlarm ? '#ef4444' : '#facc15'; g.lineWidth = 3;
-    g.beginPath(); g.roundRect(175, 54, 400, 52, 26); g.fill(); g.stroke();
-    g.fillStyle = isAlarm ? '#fca5a5' : '#fef08a';
-    g.font = '900 25px "PingFang SC", sans-serif';
-    g.fillText(isAlarm ? '🚨 分拨中心违纪通报' : '🏁 分拨中心计件工资单', 375, 80);
+    g.strokeStyle = themeCol; g.lineWidth = 3;
+    g.beginPath(); g.roundRect(175, 48, 400, 50, 25); g.fill(); g.stroke();
+    g.fillStyle = isAlarm ? '#fca5a5' : themeCol;
+    g.font = '900 24px "PingFang SC", sans-serif';
+    g.fillText(isAlarm ? '🚨 分拨中心违纪通报' : '🏁 分拨中心计件工资单', 375, 73);
 
-    // Main title
-    g.fillStyle = '#ffffff'; g.font = '900 42px "PingFang SC", sans-serif';
-    g.fillText('快运分拨 · 叉车模拟器', 375, 158);
-    g.fillStyle = '#94a3b8'; g.font = '700 22px "PingFang SC", sans-serif';
-    g.fillText(`工号9527 李大壮 · ${cfg.name} · ${state.shiftDuration / 60}分钟班次`, 375, 206);
+    // Character Avatar + Worker ID Header (Social sharing highlight!)
+    g.save();
+    g.strokeStyle = themeCol;
+    g.lineWidth = 5;
+    g.beginPath(); g.arc(136, 174, 52, 0, Math.PI * 2); g.stroke();
+    drawCharacterAvatar(g, ch.id, 136, 174, 49);
+    g.restore();
+
+    g.textAlign = 'left';
+    g.fillStyle = '#ffffff'; g.font = '900 36px "PingFang SC", sans-serif';
+    g.fillText(`${ch.name} · ${ch.title}`, 208, 152);
+    g.fillStyle = themeCol; g.font = '800 22px "PingFang SC", sans-serif';
+    g.fillText(`工号 ${ch.jobId}  |  分拨叉车模拟器`, 208, 194);
+    g.fillStyle = '#94a3b8'; g.font = '700 19px "PingFang SC", sans-serif';
+    g.fillText(`${cfg.name} · ${state.shiftDuration / 60}分钟班次 · 公平竞技模式`, 208, 226);
+
+    g.textAlign = 'center';
 
     // Hero card
     g.fillStyle = isAlarm ? 'rgba(127,29,29,0.45)' : 'rgba(30,41,59,0.75)';
-    g.strokeStyle = isAlarm ? '#ef4444' : '#facc15'; g.lineWidth = 4;
-    g.beginPath(); g.roundRect(54, 248, 642, 310, 24); g.fill(); g.stroke();
+    g.strokeStyle = themeCol; g.lineWidth = 4;
+    g.beginPath(); g.roundRect(54, 256, 642, 302, 24); g.fill(); g.stroke();
 
     if (isAlarm) {
       const ev = state.currentTemptation || TEMPTATION_EVENTS[0];
-      g.font = '900 68px sans-serif';
-      g.fillText(ev.icon, 375, 320);
+      g.font = '900 66px sans-serif';
+      g.fillText(ev.icon, 375, 326);
       g.fillStyle = '#fecaca'; g.font = '900 34px "PingFang SC", sans-serif';
-      g.fillText(ev.title, 375, 394);
+      g.fillText(ev.title, 375, 398);
       g.fillStyle = '#f87171'; g.font = '900 50px ui-monospace, sans-serif';
-      g.fillText(`¥${state.money} (已作废)`, 375, 466);
+      g.fillText(`¥${state.money} (已作废)`, 375, 468);
       g.fillStyle = '#fed7aa'; g.font = '700 21px "PingFang SC", sans-serif';
-      g.fillText('原因：' + ev.btnTitle, 375, 522);
+      g.fillText('原因：' + ev.btnTitle, 375, 524);
     } else {
       const rankText = document.getElementById('se-rank').textContent;
       g.fillStyle = '#94a3b8'; g.font = '800 23px "PingFang SC", sans-serif';
-      g.fillText('本班净赚计件工资', 375, 302);
-      g.fillStyle = '#facc15'; g.font = '900 116px ui-monospace, sans-serif';
-      g.fillText(`¥${state.money}`, 375, 404);
+      g.fillText('本班净赚计件工资', 375, 308);
+      g.fillStyle = '#facc15'; g.font = '900 114px ui-monospace, sans-serif';
+      g.fillText(`¥${state.money}`, 375, 408);
       g.fillStyle = '#4ade80'; g.font = '900 29px "PingFang SC", sans-serif';
-      g.fillText(rankText, 375, 504);
+      g.fillText(rankText, 375, 506);
     }
 
     // 3 Stats boxes
@@ -4205,14 +4726,12 @@
       g.fillText(st.k, bx + 99, 682);
     });
 
-    // Rant quote banner
+    // Character-specific rant quote banner
     g.fillStyle = 'rgba(15,23,42,0.9)';
-    g.strokeStyle = 'rgba(249,115,22,0.55)'; g.lineWidth = 2.5;
+    g.strokeStyle = themeCol; g.lineWidth = 2.5;
     g.beginPath(); g.roundRect(54, 738, 642, 94, 18); g.fill(); g.stroke();
-    g.fillStyle = '#fed7aa'; g.font = '800 23px "PingFang SC", sans-serif';
-    const quote = isAlarm
-      ? '💬 “服了，我就摸了一秒鱼怎么就拉警报了！”'
-      : '💬 “分拨又爆仓了！来比比一班你能赚多少个十块！”';
+    g.fillStyle = '#fed7aa'; g.font = '800 22px "PingFang SC", sans-serif';
+    const quote = isAlarm ? ch.alarmQuote : ch.posterQuote;
     g.fillText(quote, 375, 785);
 
     // Bottom QR Code Card (Replaces raw URL text with a real scannable QR Code!)
@@ -4253,14 +4772,15 @@
 
   function copyShareText(isAlarm, btnEl) {
     const cfg = DIFFICULTIES[state.difficulty];
+    const ch = getCurrentChar();
     const url = location.href.split('#')[0];
     let text;
     if (isAlarm) {
       const ev = state.currentTemptation || TEMPTATION_EVENTS[0];
-      text = `🚨 我在《分拨中心叉车模拟器》跑【${cfg.name}】已经赚了¥${state.money}，结果因为“${ev.btnTitle}”触发警报当场吊销工牌！你也来试试别翻车👉 ${url}`;
+      text = `🚨 我化身【${ch.title}·${ch.name}】在《分拨叉车模拟器》跑【${cfg.name}】已经赚了¥${state.money}，结果因为“${ev.btnTitle}”触发警报当场吊销工牌！你也来选个角色挑战下👉 ${url}`;
     } else {
       const rank = document.getElementById('se-rank').textContent;
-      text = `🚜 我在《分拨中心叉车模拟器》跑【${cfg.name}】一班赚了 ¥${state.money}（卸完${state.deliveredCount}票，获评“${rank}”）！敢来比比谁赚得多吗👉 ${url}`;
+      text = `🚜 我化身【${ch.title}·${ch.name}】在《分拨叉车模拟器》跑【${cfg.name}】一班赚了 ¥${state.money}（卸完${state.deliveredCount}票，获评“${rank}”）！你也来选个打工人比比谁赚得多👉 ${url}`;
     }
     if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
       navigator.clipboard.writeText(text).then(() => {
@@ -4306,6 +4826,7 @@
   buildFloorCache();
   buildWeChatThumb();
   applyTouchVisibility();
+  initCharacterSelector();
   refreshBestUI();
   state.player = createPlayer();
   state.ais = createAIs();
