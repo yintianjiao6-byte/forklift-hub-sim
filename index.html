@@ -2697,6 +2697,35 @@
     return [...normals, ...captains];
   }
 
+  // Lightweight fire-and-forget telemetry (silently no-ops on static hosts without /api/track)
+  const VID_KEY = 'forklift_hub_vid_v1';
+  function getVisitorId() {
+    try {
+      let id = localStorage.getItem(VID_KEY);
+      if (!id) {
+        id = Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+        localStorage.setItem(VID_KEY, id);
+      }
+      return id;
+    } catch (_) { return 'anon'; }
+  }
+  function trackEvent(event, extra = {}) {
+    try {
+      if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+      const body = JSON.stringify({ event, vid: getVisitorId(), ...extra });
+      if (navigator.sendBeacon) {
+        const blob = new Blob([body], { type: 'application/json' });
+        if (navigator.sendBeacon('/api/track', blob)) return;
+      }
+      fetch('/api/track', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        keepalive: true
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
   function startGame() {
     sfx.unlockWeChatAudio();
     sfx.stopAlarm();
@@ -2738,6 +2767,7 @@
     const ch = getCurrentChar();
     document.getElementById('peak-banner').classList.toggle('show', Boolean(cfg.peakMode));
     sayPlayer(cfg.peakMode ? `🔥 双十一爆仓！${ch.startLine}` : ch.startLine, Boolean(cfg.peakMode));
+    trackEvent('start', { charId: state.characterId, diff: state.difficulty, dur: state.shiftDuration, touchMode: state.touchMode });
   }
 
   function hideOverlays() {
@@ -2864,6 +2894,7 @@
     document.getElementById('go-done').textContent = state.deliveredCount;
     document.getElementById('go-col').textContent = state.totalCollisions;
     document.getElementById('overlay-gameover').classList.remove('hidden');
+    trackEvent('alarm', { charId: state.characterId, diff: state.difficulty, money: state.money, reason: ev.btnTitle });
   }
 
   function finishShiftTimeUp() {
@@ -2888,6 +2919,10 @@
     else if (perMin >= 12) rank = '👍 合格叉车手 · 再提提速！';
 
     const cfg = DIFFICULTIES[state.difficulty];
+    trackEvent('finish', {
+      charId: state.characterId, diff: state.difficulty, dur: state.shiftDuration,
+      money: state.money, delivered: state.deliveredCount, collisions: state.totalCollisions
+    });
     document.getElementById('se-sub').textContent = `${cfg.name} · ${state.shiftDuration / 60} 分钟班次结束，来看看本班战绩！`;
     document.getElementById('se-money').textContent = `¥${state.money}`;
     document.getElementById('se-rank').textContent = rank;
@@ -4768,6 +4803,7 @@
 
     document.getElementById('poster-img').src = pc.toDataURL('image/png');
     document.getElementById('overlay-poster').classList.remove('hidden');
+    trackEvent('poster', { charId: state.characterId, diff: state.difficulty, isAlarm: Boolean(isAlarm), money: state.money });
   }
 
   function notifyCopySuccess(btnEl) {
@@ -4788,6 +4824,7 @@
   function copyShareText(isAlarm, btnEl) {
     const cfg = DIFFICULTIES[state.difficulty];
     const ch = getCurrentChar();
+    trackEvent('copy', { charId: state.characterId, diff: state.difficulty, isAlarm: Boolean(isAlarm), money: state.money });
     const url = location.href.split('#')[0];
     let text;
     if (isAlarm) {
