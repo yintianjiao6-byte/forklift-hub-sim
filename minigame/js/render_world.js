@@ -525,18 +525,18 @@ function drawGuidancePointer(g, p) {
   g.restore();
 }
 
-function drawMinimap(g, vw, my) {
+function drawMinimap(g, vw, my, mwOverride) {
   const { state } = eng;
-  const mw = Math.min(138, Math.round(vw * 0.35));
+  const mw = mwOverride || Math.min(126, Math.round(vw * 0.32));
   const mh = Math.round(mw * (WORLD_H / WORLD_W));
   const mx = vw - mw - 10;
   const sx = mw / WORLD_W, sy = mh / WORLD_H;
 
   g.save();
-  g.fillStyle = 'rgba(15, 23, 42, 0.88)';
-  g.strokeStyle = 'rgba(148, 163, 184, 0.36)';
-  g.lineWidth = 1.3;
-  roundRectPath(g, mx - 3, my - 3, mw + 6, mh + 6, 8);
+  g.fillStyle = 'rgba(15, 23, 42, 0.92)';
+  g.strokeStyle = 'rgba(148, 163, 184, 0.38)';
+  g.lineWidth = 1.2;
+  roundRectPath(g, mx - 2, my - 2, mw + 4, mh + 4, 7);
   g.fill(); g.stroke();
 
   g.fillStyle = '#facc15';
@@ -584,26 +584,41 @@ function drawMinimap(g, vw, my) {
   g.restore();
 }
 
-function updateCamera(dt, vw, vh) {
+function updateCamera(dt, vw, vh, layout) {
   const { state } = eng;
   const p = state.player;
   if (!p) return;
   const mode = CAM_MODES[state.camModeIndex].id;
-  const fitZoom = Math.min(vw / WORLD_W, vh / WORLD_H) * 0.96;
+  const topObs = layout ? layout.worldViewTop : 0;
+  const botObs = layout ? (vh - layout.worldViewBottom) : 0;
+  const openH = Math.max(220, vh - topObs - botObs);
+  const fitZoom = Math.min(vw / WORLD_W, openH / WORLD_H) * 0.96;
+
+  // Offset world center so the unobstructed window [topObs .. vh-botObs] is the true viewport!
+  const centerShiftPx = (topObs - botObs) * 0.5;
 
   if (mode === 'overview') {
+    const targetY = WORLD_H / 2 - centerShiftPx / Math.max(0.1, fitZoom);
     state.cam.x = lerp(state.cam.x, WORLD_W / 2, Math.min(1, dt * 8));
-    state.cam.y = lerp(state.cam.y, WORLD_H / 2, Math.min(1, dt * 8));
+    state.cam.y = lerp(state.cam.y, targetY, Math.min(1, dt * 8));
     state.cam.zoom = lerp(state.cam.zoom, fitZoom, Math.min(1, dt * 8));
   } else {
-    let targetZoom = mode === 'close' ? 1.54 : 1.08;
-    targetZoom = Math.max(targetZoom, fitZoom * 1.2);
+    let targetZoom = mode === 'close' ? 1.32 : 0.86;
+    targetZoom = Math.max(targetZoom, fitZoom * 1.15);
 
-    const lookX = p.x + Math.cos(p.angle) * clamp(p.speed * 0.35, -24, 54);
-    const lookY = p.y + Math.sin(p.angle) * clamp(p.speed * 0.35, -24, 54);
-    const hw = (vw / 2) / targetZoom, hh = (vh / 2) / targetZoom;
+    const ahead = (p.speed < -5 ? clamp(p.speed * 0.35, -36, 0) : (38 + clamp(p.speed * 0.25, 0, 42)));
+    const lookX = p.x + Math.cos(p.angle) * ahead;
+    const lookY = p.y + Math.sin(p.angle) * ahead - centerShiftPx / targetZoom;
+
+    const hw = (vw / 2) / targetZoom;
+    const hh = (vh / 2) / targetZoom;
+    const topPadW = topObs / targetZoom;
+    const botPadW = botObs / targetZoom;
+
     const cx = WORLD_W > hw * 2 ? clamp(lookX, hw - 16, WORLD_W - hw + 16) : WORLD_W / 2;
-    const cy = WORLD_H > hh * 2 ? clamp(lookY, hh - 16, WORLD_H - hh + 16) : WORLD_H / 2;
+    const minCy = hh - topPadW - 6;
+    const maxCy = WORLD_H - hh + botPadW + 6;
+    const cy = minCy < maxCy ? clamp(lookY, minCy, maxCy) : (minCy + maxCy) / 2;
 
     state.cam.x = lerp(state.cam.x, cx, Math.min(1, dt * 7));
     state.cam.y = lerp(state.cam.y, cy, Math.min(1, dt * 7));
@@ -611,7 +626,7 @@ function updateCamera(dt, vw, vh) {
   }
 }
 
-function renderWorld(ctx, vw, vh, minimapTopY) {
+function renderWorld(ctx, vw, vh, layout) {
   const { state } = eng;
   ctx.fillStyle = '#0e131b';
   ctx.fillRect(0, 0, vw, vh);
@@ -678,14 +693,11 @@ function renderWorld(ctx, vw, vh, minimapTopY) {
   });
 
   ctx.restore();
-
-  if (CAM_MODES[state.camModeIndex].id !== 'overview') {
-    drawMinimap(ctx, vw, minimapTopY);
-  }
 }
 
 module.exports = {
   buildFloorCache,
   updateCamera,
-  renderWorld
+  renderWorld,
+  drawMinimap
 };

@@ -105,11 +105,11 @@ function loop() {
   lastTs = now;
 
   eng.step(dt);
-  world.updateCamera(dt, metrics.W, metrics.H);
+  const layout = ui.computeLayout(metrics.W, metrics.H, metrics);
+  world.updateCamera(dt, metrics.W, metrics.H, layout);
 
   ctx.setTransform(metrics.dpr, 0, 0, metrics.dpr, 0, 0);
-  const layout = ui.computeLayout(metrics.W, metrics.H, metrics);
-  world.renderWorld(ctx, metrics.W, metrics.H, layout.contentTopY);
+  world.renderWorld(ctx, metrics.W, metrics.H, layout);
   ui.renderUI(ctx, metrics.W, metrics.H, metrics);
 
   requestAnimationFrame(loop);

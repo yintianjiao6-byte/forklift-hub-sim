@@ -356,8 +356,7 @@ function isBayOpen(bayId) {
 }
 
 function showToast(text, kind) {
-  state.toasts.push({ text, kind: kind || 'warn', life: 2.6 });
-  if (state.toasts.length > 2) state.toasts.shift();
+  state.toasts = [{ text, kind: kind || 'warn', life: 2.5 }];
 }
 
 function sayPlayer(text, isRant) {
@@ -425,7 +424,7 @@ function startGame() {
   resetActiveInputs();
 
   state.cam.x = state.player.x;
-  state.cam.y = state.player.y;
+  state.cam.y = 220;
 
   const d = DIFFICULTIES[state.difficulty];
   const ch = getCurrentChar();

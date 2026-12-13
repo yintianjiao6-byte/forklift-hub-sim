@@ -3,6 +3,7 @@
 const cfg = require('./config');
 const eng = require('./engine');
 const sfx = require('./audio');
+const world = require('./render_world');
 const { drawCharacterAvatar } = require('./avatar');
 
 const {
@@ -43,17 +44,28 @@ function computeLayout(W, H, metrics) {
   const bottomSafe = metrics.bottomSafe || 0;
 
   // Keep ENTIRE top HUD strictly BELOW WeChat capsule & floating settings bar!
-  const safeTop = Math.max(mBot + 10, statusBar + 50);
+  const safeTop = Math.max(mBot + 6, statusBar + 44);
   const row1Y = safeTop;
-  const row1H = 30;
+  const row1H = 26;
   const row1MaxW = W - 20;
 
-  const row2Y = row1Y + row1H + 5;
-  const row2H = 26;
-  const contentTopY = row2Y + row2H + 7;
-  const bottomY = H - bottomSafe - 12;
+  const row2Y = row1Y + row1H + 4;
+  const row2H = 24;
+  const row3Y = row2Y + row2H + 5;
+  const minimapW = Math.min(126, Math.round(W * 0.32));
+  const minimapH = Math.round(minimapW * (1000 / 2360));
+  const row3H = Math.max(54, minimapH + 4);
 
-  return { safeTop, row1Y, row1H, row1MaxW, row2Y, row2H, contentTopY, bottomY, bottomSafe };
+  const worldViewTop = row3Y + row3H + 6;
+  const contentTopY = row3Y;
+  const bottomY = H - bottomSafe - 12;
+  const worldViewBottom = bottomY - 178;
+
+  return {
+    safeTop, row1Y, row1H, row1MaxW, row2Y, row2H,
+    row3Y, row3H, minimapW, minimapH,
+    contentTopY, worldViewTop, worldViewBottom, bottomY, bottomSafe
+  };
 }
 
 // =========================================================================
@@ -62,7 +74,17 @@ function computeLayout(W, H, metrics) {
 function drawTopHUD(g, W, layout) {
   const { state } = eng;
 
-  // Row 1: 3 stat chips cleanly to the LEFT of the WeChat capsule button
+  // Clean dark translucent header band so HUD never visually clashes with the warehouse below
+  g.fillStyle = 'rgba(9, 13, 22, 0.92)';
+  g.fillRect(0, 0, W, layout.worldViewTop);
+  g.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(0, layout.worldViewTop - 0.5);
+  g.lineTo(W, layout.worldViewTop - 0.5);
+  g.stroke();
+
+  // Row 1: 3 compact stat chips
   const gap = 5;
   const chipW = Math.floor((layout.row1MaxW - gap * 2) / 3);
   const chipY = layout.row1Y;
@@ -76,22 +98,22 @@ function drawTopHUD(g, W, layout) {
     {
       k: '倒计时',
       v: formatTime(state.timeLeft),
-      bg: flash ? 'rgba(245,158,11,0.42)' : (urgent ? 'rgba(127,29,29,0.75)' : 'rgba(15,23,42,0.84)'),
-      bd: flash ? '#facc15' : (urgent ? '#ef4444' : 'rgba(148,163,184,0.32)'),
+      bg: flash ? 'rgba(245,158,11,0.42)' : (urgent ? 'rgba(127,29,29,0.75)' : 'rgba(20,30,48,0.92)'),
+      bd: flash ? '#facc15' : (urgent ? '#ef4444' : 'rgba(148,163,184,0.3)'),
       vc: flash ? '#fde047' : (urgent ? '#fca5a5' : '#f8fafc')
     },
     {
-      k: '计件工资',
+      k: '工资',
       v: '¥' + state.money,
-      bg: 'rgba(15,23,42,0.84)',
+      bg: 'rgba(20,30,48,0.92)',
       bd: 'rgba(250,204,21,0.4)',
       vc: '#facc15'
     },
     {
-      k: '违规扣分',
+      k: '违规',
       v: state.violations + '/10',
-      bg: violDanger ? 'rgba(127,29,29,0.72)' : 'rgba(15,23,42,0.84)',
-      bd: violDanger ? '#ef4444' : 'rgba(148,163,184,0.32)',
+      bg: violDanger ? 'rgba(127,29,29,0.72)' : 'rgba(20,30,48,0.92)',
+      bd: violDanger ? '#ef4444' : 'rgba(148,163,184,0.3)',
       vc: violDanger ? '#fca5a5' : (violWarn ? '#fbbf24' : '#4ade80')
     }
   ];
@@ -100,20 +122,22 @@ function drawTopHUD(g, W, layout) {
     const cx = 10 + idx * (chipW + gap);
     g.fillStyle = c.bg;
     g.strokeStyle = c.bd;
-    g.lineWidth = 1.2;
-    roundRectPath(g, cx, chipY, chipW, chipH, 8);
+    g.lineWidth = 1.1;
+    roundRectPath(g, cx, chipY, chipW, chipH, 7);
     g.fill(); g.stroke();
 
-    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.textBaseline = 'middle';
+    g.textAlign = 'left';
     g.fillStyle = '#94a3b8';
-    g.font = 'bold 8.5px sans-serif';
-    g.fillText(c.k, cx + chipW / 2, chipY + chipH * 0.28);
+    g.font = 'bold 9.5px sans-serif';
+    g.fillText(c.k, cx + 8, chipY + chipH / 2 + 0.5);
+    g.textAlign = 'right';
     g.fillStyle = c.vc;
     g.font = 'bold 12.5px sans-serif';
-    g.fillText(c.v, cx + chipW / 2, chipY + chipH * 0.72);
+    g.fillText(c.v, cx + chipW - 8, chipY + chipH / 2 + 0.5);
   });
 
-  // Row 2: Action buttons strip (below capsule)
+  // Row 2: 4 compact tool buttons
   const btns = [
     { label: CAM_MODES[state.camModeIndex].label, active: CAM_MODES[state.camModeIndex].id !== 'overview', onTap: eng.cycleCamera },
     { label: state.touchMode === 'lever' ? '🚦推杆' : '🎮摇杆', active: true, onTap: eng.cycleTouchMode },
@@ -126,13 +150,13 @@ function drawTopHUD(g, W, layout) {
     const bx = 10 + idx * (bw + bGap);
     const by = layout.row2Y;
     const bh = layout.row2H;
-    g.fillStyle = b.active ? 'rgba(250,204,21,0.18)' : 'rgba(15,23,42,0.82)';
-    g.strokeStyle = b.active ? 'rgba(250,204,21,0.75)' : 'rgba(148,163,184,0.32)';
+    g.fillStyle = b.active ? 'rgba(250,204,21,0.18)' : 'rgba(20,30,48,0.9)';
+    g.strokeStyle = b.active ? 'rgba(250,204,21,0.72)' : 'rgba(148,163,184,0.3)';
     g.lineWidth = 1.1;
     roundRectPath(g, bx, by, bw, bh, 7);
     g.fill(); g.stroke();
     g.fillStyle = b.active ? '#fef08a' : '#e2e8f0';
-    g.font = 'bold 11px sans-serif';
+    g.font = 'bold 10.5px sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(b.label, bx + bw / 2, by + bh / 2 + 0.5);
     if (state.phase === 'playing') {
@@ -141,86 +165,101 @@ function drawTopHUD(g, W, layout) {
   });
 }
 
-function drawCargoCard(g, layout) {
+function drawCargoCard(g, W, layout) {
   const { state } = eng;
   const p = state.player;
-  const x = 10, y = layout.contentTopY;
-  const w = 166;
+  const x = 10, y = layout.row3Y;
+  const showMini = CAM_MODES[state.camModeIndex].id !== 'overview';
+  const w = showMini ? (W - layout.minimapW - 28) : (W - 20);
+  const h = layout.row3H;
   const items = (p && p.carrying) ? p.carrying.items : [];
-  const h = items.length === 2 ? 96 : (items.length === 1 ? 66 : 64);
 
-  g.fillStyle = 'rgba(15,23,42,0.86)';
-  g.strokeStyle = 'rgba(148,163,184,0.32)';
-  g.lineWidth = 1.2;
-  roundRectPath(g, x, y, w, h, 10);
+  g.fillStyle = 'rgba(20,30,48,0.92)';
+  g.strokeStyle = items.length > 0 ? 'rgba(250,204,21,0.48)' : 'rgba(148,163,184,0.3)';
+  g.lineWidth = 1.1;
+  roundRectPath(g, x, y, w, h, 9);
   g.fill(); g.stroke();
 
   g.textAlign = 'left'; g.textBaseline = 'middle';
   g.fillStyle = '#94a3b8';
-  g.font = 'bold 10.5px sans-serif';
-  g.fillText('📦 货叉托盘', x + 9, y + 14);
+  g.font = 'bold 10px sans-serif';
+  g.fillText('📦 货叉托盘', x + 8, y + 13);
 
-  // Badge pill
   const pillText = items.length === 0 ? '空载' : (items.length === 2 ? '2层先上后下' : '1层直达');
-  const pillW = items.length === 2 ? 68 : 48;
+  const pillW = items.length === 2 ? 64 : 44;
   g.fillStyle = items.length > 0 ? 'rgba(250,204,21,0.22)' : 'rgba(148,163,184,0.2)';
-  roundRectPath(g, x + w - pillW - 7, y + 6, pillW, 16, 8);
+  roundRectPath(g, x + w - pillW - 6, y + 5, pillW, 15, 7.5);
   g.fill();
   g.fillStyle = items.length > 0 ? '#fde047' : '#cbd5e1';
-  g.font = 'bold 9px sans-serif';
+  g.font = 'bold 8.5px sans-serif';
   g.textAlign = 'center';
-  g.fillText(pillText, x + w - pillW / 2 - 7, y + 14.5);
+  g.fillText(pillText, x + w - pillW / 2 - 6, y + 13);
 
   if (items.length === 0) {
     g.textAlign = 'left';
-    g.fillStyle = '#cbd5e1';
-    g.font = '10px sans-serif';
-    g.fillText('去蓝色「待叉区」叉货', x + 9, y + 36);
-    g.fillStyle = '#facc15';
-    g.font = 'bold 10px sans-serif';
-    g.fillText('每卸 1 流向立赚 +¥10', x + 9, y + 51);
+    g.fillStyle = '#bae6fd';
+    g.font = 'bold 10.5px sans-serif';
+    g.fillText('开进下方蓝色「待叉区」点叉货', x + 8, y + 36, w - 16);
+  } else if (items.length === 1) {
+    const bay = items[0];
+    g.fillStyle = bay.color;
+    roundRectPath(g, x + 8, y + 26, 40, 21, 5);
+    g.fill();
+    g.fillStyle = '#ffffff';
+    g.font = 'bold 11px sans-serif';
+    g.textAlign = 'center';
+    g.fillText(bay.id, x + 28, y + 37);
+
+    g.textAlign = 'left';
+    g.fillStyle = '#fef08a';
+    g.font = 'bold 11px sans-serif';
+    g.fillText('送达闪烁【' + bay.id + '】+¥10', x + 54, y + 37, w - 62);
   } else {
-    // Render top layer first, then bottom layer
-    for (let idx = items.length - 1, row = 0; idx >= 0; idx--, row++) {
-      const bay = items[idx];
-      const isTop = (idx === items.length - 1);
-      const ry = y + 27 + row * 31;
-      g.fillStyle = isTop ? 'rgba(250,204,21,0.16)' : 'rgba(30,41,59,0.75)';
-      g.strokeStyle = isTop ? '#facc15' : 'rgba(148,163,184,0.22)';
-      g.lineWidth = 1.1;
-      roundRectPath(g, x + 7, ry, w - 14, 26, 7);
-      g.fill(); g.stroke();
+    // Compact side-by-side 2-layer readout (fits in 54px!)
+    const top = items[1], bot = items[0];
+    g.fillStyle = top.color;
+    roundRectPath(g, x + 8, y + 26, 38, 21, 5);
+    g.fill();
+    g.fillStyle = '#ffffff';
+    g.font = 'bold 10.5px sans-serif';
+    g.textAlign = 'center';
+    g.fillText(top.id, x + 27, y + 37);
 
-      g.fillStyle = bay.color;
-      roundRectPath(g, x + 11, ry + 4, 36, 18, 5);
-      g.fill();
-      g.fillStyle = '#ffffff';
-      g.font = 'bold 10.5px sans-serif';
-      g.textAlign = 'center';
-      g.fillText(bay.id, x + 29, ry + 13.5);
+    g.textAlign = 'left';
+    g.fillStyle = '#fef08a';
+    g.font = 'bold 10px sans-serif';
+    g.fillText('先卸上层', x + 50, y + 37);
 
-      g.textAlign = 'left';
-      g.fillStyle = isTop ? '#fef08a' : '#94a3b8';
-      g.font = 'bold 10px sans-serif';
-      g.fillText(isTop ? '先卸上层 → +¥10' : '🔒 待上层卸完', x + 53, ry + 13.5);
-    }
+    const bx2 = x + 98;
+    g.fillStyle = 'rgba(51,65,85,0.9)';
+    g.strokeStyle = bot.color;
+    g.lineWidth = 1;
+    roundRectPath(g, bx2, y + 26, Math.max(54, w - 106), 21, 5);
+    g.fill(); g.stroke();
+    g.fillStyle = '#cbd5e1';
+    g.font = 'bold 9.5px sans-serif';
+    g.textAlign = 'center';
+    g.fillText('🔒下:' + bot.id, bx2 + Math.max(54, w - 106) / 2, y + 37);
+  }
+
+  // Minimap sits cleanly inside Row 3 right side!
+  if (showMini) {
+    world.drawMinimap(g, W, layout.row3Y + 2, layout.minimapW);
   }
 }
 
 function drawTelemetryAndBadges(g, W, layout) {
   const { state } = eng;
   const p = state.player;
-  const mw = Math.min(138, Math.round(W * 0.35));
-  const mh = Math.round(mw * (1000 / 2360));
 
-  // Speed & Gear Pill right under minimap
-  const py = layout.contentTopY + mh + 10;
-  const pw = 94, ph = 26;
-  const px = W - pw - 10;
-  g.fillStyle = 'rgba(15,23,42,0.84)';
-  g.strokeStyle = 'rgba(148,163,184,0.3)';
+  // Compact speed pill cleanly anchored at bottom-left above horn (never blocks top staging zone!)
+  const py = layout.bottomY - 196;
+  const pw = 86, ph = 24;
+  const px = W - pw - 12;
+  g.fillStyle = 'rgba(15,23,42,0.82)';
+  g.strokeStyle = (p && p.boosting) ? '#38bdf8' : 'rgba(148,163,184,0.3)';
   g.lineWidth = 1.1;
-  roundRectPath(g, px, py, pw, ph, 13);
+  roundRectPath(g, px, py, pw, ph, 12);
   g.fill(); g.stroke();
 
   const spd = p ? p.speed : 0;
@@ -228,23 +267,23 @@ function drawTelemetryAndBadges(g, W, layout) {
   const gear = boosting ? '⚡' : (spd > 3 ? 'D' : (spd < -3 ? 'R' : 'N'));
   const gearCol = boosting ? '#38bdf8' : (gear === 'D' ? '#22c55e' : (gear === 'R' ? '#f97316' : '#64748b'));
   g.fillStyle = gearCol;
-  roundRectPath(g, px + 4, py + 4, 20, 18, 9);
+  roundRectPath(g, px + 4, py + 3, 19, 18, 9);
   g.fill();
   g.fillStyle = '#0f172a';
-  g.font = 'bold 11px sans-serif';
+  g.font = 'bold 10.5px sans-serif';
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(gear, px + 14, py + 13.5);
+  g.fillText(gear, px + 13.5, py + 12.5);
 
   const kmh = Math.round(Math.abs(spd) * 0.11);
   g.fillStyle = boosting ? '#38bdf8' : '#f8fafc';
-  g.font = 'bold 12px sans-serif';
+  g.font = 'bold 11.5px sans-serif';
   g.textAlign = 'right';
-  g.fillText(kmh + ' km/h', px + pw - 9, py + 13.5);
+  g.fillText(kmh + ' km/h', px + pw - 8, py + 12.5);
 
   // Double-11 Peak Banner
   const d = DIFFICULTIES[state.difficulty];
   if (d && d.peakMode && state.phase === 'playing') {
-    const bx = 10, by = layout.bottomY - 196;
+    const bx = 12, by = layout.bottomY - 196;
     const pulse = 0.72 + 0.28 * Math.sin(state.beaconPhase * 1.4);
     g.save();
     g.globalAlpha = pulse;
@@ -284,8 +323,8 @@ function drawTutorialBanner(g, W, layout) {
 
   const bw = W - 20;
   const bx = 10;
-  const by = layout.contentTopY + 100;
-  const bh = 32;
+  const by = layout.worldViewTop + 6;
+  const bh = 28;
   g.save();
   g.fillStyle = bg;
   g.strokeStyle = bd;
@@ -318,9 +357,10 @@ function drawTutorialBanner(g, W, layout) {
 function drawToastsAndPrompt(g, W, layout) {
   const { state } = eng;
   const tutOffset = drawTutorialBanner(g, W, layout);
-  // Toasts
-  let ty = layout.contentTopY + 102 + tutOffset;
-  state.toasts.forEach(t => {
+  // Show only the newest toast cleanly right below top HUD (never stacks over forklift!)
+  let ty = layout.worldViewTop + 6 + tutOffset;
+  const latest = state.toasts.length > 0 ? [state.toasts[state.toasts.length - 1]] : [];
+  latest.forEach(t => {
     g.save();
     g.globalAlpha = clamp(t.life * 1.5, 0, 1);
     g.font = 'bold 11px sans-serif';
@@ -1101,7 +1141,7 @@ function renderUI(ctx, W, H, metrics) {
   }
 
   if (state.phase === 'playing') {
-    drawCargoCard(ctx, layout);
+    drawCargoCard(ctx, W, layout);
     drawTelemetryAndBadges(ctx, W, layout);
     drawToastsAndPrompt(ctx, W, layout);
     drawTouchControls(ctx, W, layout);

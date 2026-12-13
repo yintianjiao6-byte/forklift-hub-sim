@@ -3597,24 +3597,32 @@
     const p = state.player;
     if (!p) return;
     const mode = CAM_MODES[state.camModeIndex].id;
-    const fitZoom = Math.min(vw / WORLD_W, vh / WORLD_H) * 0.96;
     const isMobile = vw < 760 || vh < 520;
+    const topObs = isMobile ? 104 : 76;
+    const botObs = state.touchVisible ? 168 : 24;
+    const openH = Math.max(220, vh - topObs - botObs);
+    const fitZoom = Math.min(vw / WORLD_W, openH / WORLD_H) * 0.96;
+    const centerShiftPx = (topObs - botObs) * 0.5;
 
     if (mode === 'overview') {
       state.cam.x = lerp(state.cam.x, WORLD_W / 2, Math.min(1, dt * 8));
-      state.cam.y = lerp(state.cam.y, WORLD_H / 2, Math.min(1, dt * 8));
+      state.cam.y = lerp(state.cam.y, WORLD_H / 2 - centerShiftPx / Math.max(0.1, fitZoom), Math.min(1, dt * 8));
       state.cam.zoom = lerp(state.cam.zoom, fitZoom, Math.min(1, dt * 8));
     } else {
       let targetZoom;
-      if (mode === 'close') targetZoom = isMobile ? 1.54 : 1.36;
-      else targetZoom = isMobile ? 1.08 : 0.96;
-      targetZoom = Math.max(targetZoom, fitZoom * 1.2);
+      if (mode === 'close') targetZoom = isMobile ? 1.32 : 1.36;
+      else targetZoom = isMobile ? 0.86 : 0.96;
+      targetZoom = Math.max(targetZoom, fitZoom * 1.15);
 
-      const lookX = p.x + Math.cos(p.angle) * clamp(p.speed * 0.35, -24, 54);
-      const lookY = p.y + Math.sin(p.angle) * clamp(p.speed * 0.35, -24, 54);
+      const ahead = (p.speed < -5 ? clamp(p.speed * 0.35, -36, 0) : (38 + clamp(p.speed * 0.25, 0, 42)));
+      const lookX = p.x + Math.cos(p.angle) * ahead;
+      const lookY = p.y + Math.sin(p.angle) * ahead - centerShiftPx / targetZoom;
       const hw = (vw / 2) / targetZoom, hh = (vh / 2) / targetZoom;
+      const topPadW = topObs / targetZoom, botPadW = botObs / targetZoom;
       const cx = WORLD_W > hw * 2 ? clamp(lookX, hw - 16, WORLD_W - hw + 16) : WORLD_W / 2;
-      const cy = WORLD_H > hh * 2 ? clamp(lookY, hh - 16, WORLD_H - hh + 16) : WORLD_H / 2;
+      const minCy = hh - topPadW - 6;
+      const maxCy = WORLD_H - hh + botPadW + 6;
+      const cy = minCy < maxCy ? clamp(lookY, minCy, maxCy) : (minCy + maxCy) / 2;
 
       state.cam.x = lerp(state.cam.x, cx, Math.min(1, dt * 7));
       state.cam.y = lerp(state.cam.y, cy, Math.min(1, dt * 7));
