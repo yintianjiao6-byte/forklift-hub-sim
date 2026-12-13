@@ -18,7 +18,8 @@ let controlRects = {
   joy: null,
   fork: null,
   horn: null,
-  joyRev: null
+  joyRev: null,
+  boost: null
 };
 
 // Multi-touch tracking IDs
@@ -26,6 +27,7 @@ let steerTouchId = null;
 let throttleTouchId = null;
 let joyTouchId = null;
 let revTouchId = null;
+let boostTouchId = null;
 
 function inRect(x, y, r) {
   return r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
@@ -36,21 +38,22 @@ function addBtn(x, y, w, h, onTap) {
 }
 
 function computeLayout(W, H, metrics) {
-  const mTop = metrics.menuTop;
-  const mBot = metrics.menuBottom;
-  const mLeft = metrics.menuLeft;
-  const bottomSafe = metrics.bottomSafe;
+  const mBot = metrics.menuBottom || 56;
+  const statusBar = metrics.statusBar || 24;
+  const bottomSafe = metrics.bottomSafe || 0;
 
-  const row1Y = mTop;
-  const row1H = Math.max(28, mBot - mTop);
-  const row1MaxW = Math.max(180, mLeft - 18);
+  // Keep ENTIRE top HUD strictly BELOW WeChat capsule & floating settings bar!
+  const safeTop = Math.max(mBot + 10, statusBar + 50);
+  const row1Y = safeTop;
+  const row1H = 30;
+  const row1MaxW = W - 20;
 
-  const row2Y = mBot + 6;
+  const row2Y = row1Y + row1H + 5;
   const row2H = 26;
-  const contentTopY = row2Y + row2H + 8;
+  const contentTopY = row2Y + row2H + 7;
   const bottomY = H - bottomSafe - 12;
 
-  return { row1Y, row1H, row1MaxW, row2Y, row2H, contentTopY, bottomY, bottomSafe };
+  return { safeTop, row1Y, row1H, row1MaxW, row2Y, row2H, contentTopY, bottomY, bottomSafe };
 }
 
 // =========================================================================
@@ -221,8 +224,9 @@ function drawTelemetryAndBadges(g, W, layout) {
   g.fill(); g.stroke();
 
   const spd = p ? p.speed : 0;
-  const gear = spd > 3 ? 'D' : (spd < -3 ? 'R' : 'N');
-  const gearCol = gear === 'D' ? '#22c55e' : (gear === 'R' ? '#f97316' : '#64748b');
+  const boosting = Boolean(p && p.boosting);
+  const gear = boosting ? '⚡' : (spd > 3 ? 'D' : (spd < -3 ? 'R' : 'N'));
+  const gearCol = boosting ? '#38bdf8' : (gear === 'D' ? '#22c55e' : (gear === 'R' ? '#f97316' : '#64748b'));
   g.fillStyle = gearCol;
   roundRectPath(g, px + 4, py + 4, 20, 18, 9);
   g.fill();
@@ -232,7 +236,7 @@ function drawTelemetryAndBadges(g, W, layout) {
   g.fillText(gear, px + 14, py + 13.5);
 
   const kmh = Math.round(Math.abs(spd) * 0.11);
-  g.fillStyle = '#f8fafc';
+  g.fillStyle = boosting ? '#38bdf8' : '#f8fafc';
   g.font = 'bold 12px sans-serif';
   g.textAlign = 'right';
   g.fillText(kmh + ' km/h', px + pw - 9, py + 13.5);
@@ -257,10 +261,65 @@ function drawTelemetryAndBadges(g, W, layout) {
   }
 }
 
+function drawTutorialBanner(g, W, layout) {
+  const { state } = eng;
+  if (state.phase !== 'playing' || state.tutorialStep <= 0) return 0;
+
+  let text = '';
+  let bd = '#38bdf8';
+  let bg = 'rgba(12, 45, 72, 0.94)';
+  if (state.tutorialStep === 1) {
+    text = '👆 新手第1步：开到蓝色【待叉区】托盘前，点右下【📦叉货】';
+    bd = '#38bdf8';
+  } else if (state.tutorialStep === 2) {
+    const tid = eng.getActiveTargetBayId() || '亮灯库位';
+    text = '🎯 新手第2步：沿箭头开进闪烁【' + tid + '】，点【📥卸货】+¥10';
+    bd = '#facc15';
+    bg = 'rgba(42, 30, 10, 0.94)';
+  } else {
+    text = '🎉 上手成功！躲开其他车和红马甲，通道畅通按【⚡加速】冲刺！';
+    bd = '#4ade80';
+    bg = 'rgba(6, 60, 42, 0.94)';
+  }
+
+  const bw = W - 20;
+  const bx = 10;
+  const by = layout.contentTopY + 100;
+  const bh = 32;
+  g.save();
+  g.fillStyle = bg;
+  g.strokeStyle = bd;
+  g.lineWidth = 1.6;
+  roundRectPath(g, bx, by, bw, bh, 11);
+  g.fill(); g.stroke();
+
+  const skipW = 38;
+  g.fillStyle = '#ffffff';
+  g.font = 'bold 11px sans-serif';
+  g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.fillText(text, bx + 10, by + bh / 2 + 0.5, bw - skipW - 22);
+
+  // Skip button
+  const sx = bx + bw - skipW - 6;
+  const sy = by + 6;
+  const sh = bh - 12;
+  g.fillStyle = 'rgba(148,163,184,0.22)';
+  roundRectPath(g, sx, sy, skipW, sh, 7);
+  g.fill();
+  g.fillStyle = '#cbd5e1';
+  g.font = 'bold 9.5px sans-serif';
+  g.textAlign = 'center';
+  g.fillText('跳过', sx + skipW / 2, sy + sh / 2 + 0.5);
+  addBtn(sx - 4, by, skipW + 10, bh, eng.skipTutorial);
+  g.restore();
+  return bh + 8;
+}
+
 function drawToastsAndPrompt(g, W, layout) {
   const { state } = eng;
+  const tutOffset = drawTutorialBanner(g, W, layout);
   // Toasts
-  let ty = layout.contentTopY + 102;
+  let ty = layout.contentTopY + 102 + tutOffset;
   state.toasts.forEach(t => {
     g.save();
     g.globalAlpha = clamp(t.life * 1.5, 0, 1);
@@ -307,12 +366,14 @@ function drawToastsAndPrompt(g, W, layout) {
 function drawTouchControls(g, W, layout) {
   const { state, touchInput } = eng;
   const bottomY = layout.bottomY;
-  controlRects = { steer: null, throttle: null, joy: null, fork: null, horn: null, joyRev: null };
+  controlRects = { steer: null, throttle: null, joy: null, fork: null, horn: null, joyRev: null, boost: null };
   if (state.phase !== 'playing') return;
 
   const p = state.player;
   const canPick = p && !p.carrying && Boolean(eng.findPickablePallet());
   const canDrop = state.actionPrompt && state.actionPrompt.color === '#4ade80';
+  const clear = Boolean(state.corridorClear);
+  const boosting = Boolean(p && p.boosting);
 
   if (state.touchMode === 'lever') {
     // Left: Steering horizontal track + Horn button above
@@ -383,11 +444,16 @@ function drawTouchControls(g, W, layout) {
     g.font = 'bold 13px sans-serif';
     g.fillText(touchInput.throttleAxis > 0.08 ? '进' : (touchInput.throttleAxis < -0.08 ? '倒' : '停'), tx + tw / 2, tkY + 0.5);
 
-    // Fork / Drop button beside throttle
+    // Fork / Drop button beside throttle + ⚡ Boost button above Fork
     const fw = 76, fh = 76;
     const fx = tx - 10 - fw, fy = bottomY - fh;
     controlRects.fork = { x: fx, y: fy, w: fw, h: fh };
     drawForkButton(g, fx, fy, fw, fh, p && p.carrying, canPick, canDrop);
+
+    const bw = 76, bh = 58;
+    const bx = fx, by = fy - 10 - bh;
+    controlRects.boost = { x: bx, y: by, w: bw, h: bh };
+    drawBoostButton(g, bx, by, bw, bh, clear, boosting);
   } else {
     // Joystick mode: Left 360° circle + Horn
     const jr = 62;
@@ -418,24 +484,48 @@ function drawTouchControls(g, W, layout) {
     g.font = 'bold 11.5px sans-serif';
     g.fillText('📢 鸣笛让行', hx + hw / 2, hy + hh / 2 + 0.5);
 
-    // Right: Fork button + Reverse button
-    const fw = 80, fh = 72;
-    const fx = W - 12 - fw, fy = bottomY - 58 - 10 - fh;
-    controlRects.fork = { x: fx, y: fy, w: fw, h: fh };
-    drawForkButton(g, fx, fy, fw, fh, p && p.carrying, canPick, canDrop);
-
-    const rw = 80, rh = 58;
+    // Right column: ⚡ Boost (top) + Fork/Drop (mid) + Reverse (bottom)
+    const rw = 80, rh = 50;
     const rx = W - 12 - rw, ry = bottomY - rh;
     controlRects.joyRev = { x: rx, y: ry, w: rw, h: rh };
     g.fillStyle = touchInput.joyRev ? 'rgba(249,115,22,0.85)' : 'rgba(15,23,42,0.78)';
     g.strokeStyle = touchInput.joyRev ? '#fed7aa' : 'rgba(249,115,22,0.65)';
     g.lineWidth = 2;
-    roundRectPath(g, rx, ry, rw, rh, 16);
+    roundRectPath(g, rx, ry, rw, rh, 14);
     g.fill(); g.stroke();
     g.fillStyle = touchInput.joyRev ? '#0f172a' : '#fed7aa';
-    g.font = 'bold 13px sans-serif';
+    g.font = 'bold 12.5px sans-serif';
     g.fillText('▼ 倒车', rx + rw / 2, ry + rh / 2 + 0.5);
+
+    const fw = 80, fh = 68;
+    const fx = rx, fy = ry - 8 - fh;
+    controlRects.fork = { x: fx, y: fy, w: fw, h: fh };
+    drawForkButton(g, fx, fy, fw, fh, p && p.carrying, canPick, canDrop);
+
+    const bw = 80, bh = 50;
+    const bx = rx, by = fy - 8 - bh;
+    controlRects.boost = { x: bx, y: by, w: bw, h: bh };
+    drawBoostButton(g, bx, by, bw, bh, clear, boosting);
   }
+}
+
+function drawBoostButton(g, x, y, w, h, clear, boosting) {
+  g.fillStyle = boosting
+    ? 'rgba(14,165,233,0.95)'
+    : (clear ? 'rgba(2,132,199,0.78)' : 'rgba(15,23,42,0.62)');
+  g.strokeStyle = boosting
+    ? '#fef08a'
+    : (clear ? '#38bdf8' : 'rgba(100,116,139,0.45)');
+  g.lineWidth = boosting ? 2.5 : (clear ? 1.8 : 1.2);
+  roundRectPath(g, x, y, w, h, 14);
+  g.fill(); g.stroke();
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = boosting ? '#fef08a' : (clear ? '#ffffff' : '#64748b');
+  g.font = 'bold 13px sans-serif';
+  g.fillText(boosting ? '⚡ 冲刺!' : (clear ? '⚡ 加速' : '⚡ 遇阻'), x + w / 2, y + h * 0.42);
+  g.fillStyle = clear ? '#bae6fd' : '#64748b';
+  g.font = 'bold 9px sans-serif';
+  g.fillText(clear ? '按住直道冲' : '前方有障碍', x + w / 2, y + h * 0.76);
 }
 
 function drawForkButton(g, x, y, w, h, isCarrying, canPick, canDrop) {
@@ -466,8 +556,8 @@ function drawBackdrop(g, W, H, alarmStrobe) {
   }
 }
 
-function drawModalCard(g, W, H, layout, mw, mh, borderCol) {
-  const topAvail = layout.contentTopY;
+function drawModalCard(g, W, H, layout, mw, mh, borderCol, useSafeTop) {
+  const topAvail = useSafeTop ? layout.safeTop : layout.contentTopY;
   const botAvail = H - layout.bottomSafe - 10;
   const x = Math.round((W - mw) / 2);
   const y = Math.max(topAvail, Math.round(topAvail + (botAvail - topAvail - mh) / 2));
@@ -488,8 +578,8 @@ function drawStartModal(g, W, H, layout) {
   const ch = eng.getCurrentChar();
   const d = DIFFICULTIES[state.difficulty];
   const mw = Math.min(364, W - 20);
-  const mh = 452;
-  const m = drawModalCard(g, W, H, layout, mw, mh, 'rgba(250,204,21,0.35)');
+  const mh = 480;
+  const m = drawModalCard(g, W, H, layout, mw, mh, 'rgba(250,204,21,0.35)', true);
   const pad = 13;
   const iw = mw - pad * 2;
   let cy = m.y + pad;
@@ -509,7 +599,20 @@ function drawStartModal(g, W, H, layout) {
   g.fillStyle = '#94a3b8';
   g.font = '10.5px sans-serif';
   g.fillText('每卸对 1 票立赚 +¥10 · 选好角色立即发车！', m.x + pad + 44, cy + 29);
-  cy += 44;
+  cy += 42;
+
+  // Ultra-compact 1-line gameplay quick flow strip
+  g.fillStyle = 'rgba(56,189,248,0.14)';
+  g.strokeStyle = 'rgba(56,189,248,0.42)';
+  g.lineWidth = 1;
+  roundRectPath(g, m.x + pad, cy, iw, 22, 8);
+  g.fill(); g.stroke();
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#bae6fd';
+  g.font = 'bold 10px sans-serif';
+  g.fillText('玩法：①蓝区点【📦叉货】→ ②亮灯库位点【📥卸货】→ ③直道按【⚡加速】', m.x + mw / 2, cy + 11.5, iw - 10);
+  g.textAlign = 'left';
+  cy += 29;
 
   // Character Picker Label
   g.fillStyle = '#94a3b8';
@@ -993,7 +1096,9 @@ function renderUI(ctx, W, H, metrics) {
   const layout = computeLayout(W, H, metrics);
   const { state } = eng;
 
-  drawTopHUD(ctx, W, layout);
+  if (state.phase !== 'menu') {
+    drawTopHUD(ctx, W, layout);
+  }
 
   if (state.phase === 'playing') {
     drawCargoCard(ctx, layout);
@@ -1069,6 +1174,15 @@ function handleTouchStart(e) {
     if (hitUI || eng.state.phase !== 'playing') continue;
 
     // 2) Check playing touch controls (with generous padding for thumb comfort!)
+    if (controlRects.boost && inRect(pos.x, pos.y, controlRects.boost)) {
+      if (eng.state.corridorClear) {
+        boostTouchId = id;
+        eng.touchInput.boost = true;
+      } else {
+        eng.showToast('❗ 前方有障碍，通道通畅才能加速！', 'warn');
+      }
+      continue;
+    }
     if (controlRects.fork && inRect(pos.x, pos.y, controlRects.fork)) {
       eng.handleForkAction();
       continue;
@@ -1132,6 +1246,7 @@ function handleTouchEnd(e) {
     if (id === throttleTouchId) { throttleTouchId = null; eng.touchInput.throttleAxis = 0; }
     if (id === joyTouchId) { joyTouchId = null; eng.touchInput.joyX = 0; eng.touchInput.joyY = 0; }
     if (id === revTouchId) { revTouchId = null; eng.touchInput.joyRev = false; }
+    if (id === boostTouchId) { boostTouchId = null; eng.touchInput.boost = false; }
   }
 }
 

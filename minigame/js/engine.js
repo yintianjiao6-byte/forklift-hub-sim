@@ -42,6 +42,7 @@ function storeSet(key, val) {
 const BEST_KEY_PREFIX = 'forklift_hub_best_v1_';
 const CHAR_KEY = 'forklift_hub_char_v1';
 const TOUCH_MODE_KEY = 'forklift_touch_mode_v2';
+const TUTORIAL_KEY = 'forklift_tutorial_done_v1';
 
 function getBestMoney(diffId) {
   const raw = storeGet(BEST_KEY_PREFIX + (diffId || state.difficulty), 0);
@@ -68,7 +69,8 @@ const touchInput = {
   throttleAxis: 0, // -1..+1 (+fwd, -rev)
   joyX: 0,
   joyY: 0,
-  joyRev: false
+  joyRev: false,
+  boost: false     // Hold ⚡ 加速 when corridor is clear
 };
 
 const state = {
@@ -95,6 +97,9 @@ const state = {
   lastTemptationIdx: -1,
   violationRant: RANTS_VIOLATION_10_LIST[0],
   timerFlash: 0,
+  corridorClear: false,
+  tutorialStep: 0, // 0=done, 1=pickup, 2=drop, 3=celebrate
+  tutorialFinishTimer: 0,
 
   player: null,
   pallets: [],
@@ -168,6 +173,42 @@ function resetActiveInputs() {
   touchInput.joyX = 0;
   touchInput.joyY = 0;
   touchInput.joyRev = false;
+  touchInput.boost = false;
+}
+
+function skipTutorial() {
+  state.tutorialStep = 0;
+  state.tutorialFinishTimer = 0;
+  storeSet(TUTORIAL_KEY, '1');
+}
+
+function checkCorridorClear() {
+  const p = state.player;
+  if (!p || p.speed < -2 || touchInput.joyRev) return false;
+  const cos = Math.cos(p.angle), sin = Math.sin(p.angle);
+  const probes = [48, 76, 106, 134];
+  for (let pi = 0; pi < probes.length; pi++) {
+    const px = p.x + cos * probes[pi];
+    const py = p.y + sin * probes[pi];
+    const r = 16.5;
+    for (let wi = 0; wi < STATIC_WALLS.length; wi++) {
+      if (resolveCircleRect(px, py, r, STATIC_WALLS[wi])) return false;
+    }
+    for (let bi = 0; bi < BAYS.length; bi++) {
+      const b = BAYS[bi];
+      if (isBayOpen(b.id)) continue;
+      if (resolveCircleRect(px, py, r, b.solid)) return false;
+    }
+    if (p.vehicleInvuln <= 0) {
+      for (let ai = 0; ai < state.ais.length; ai++) {
+        if (dist(px, py, state.ais[ai].x, state.ais[ai].y) < 34) return false;
+      }
+    }
+    for (let wi = 0; wi < state.workers.length; wi++) {
+      if (dist(px, py, state.workers[wi].x, state.workers[wi].y) < 28) return false;
+    }
+  }
+  return true;
 }
 
 // =========================================================================
@@ -221,7 +262,8 @@ function createPlayer() {
     forkLift: 0,
     hornTimer: 0,
     hitCooldown: 0,
-    vehicleInvuln: 0
+    vehicleInvuln: 0,
+    boosting: false
   };
 }
 
@@ -371,6 +413,10 @@ function startGame() {
   state.speechBubble = null;
   state.ambientRantTimer = 14;
   state.workerRantTimer = 3.5;
+  state.corridorClear = false;
+  const tutDone = storeGet(TUTORIAL_KEY, '') === '1';
+  state.tutorialStep = tutDone ? 0 : 1;
+  state.tutorialFinishTimer = 0;
 
   state.player = createPlayer();
   state.ais = createAIs();
@@ -513,6 +559,7 @@ function handleForkAction() {
     }
     p.carrying = pal;
     state.pallets = state.pallets.filter(item => item.id !== pal.id);
+    if (state.tutorialStep === 1) state.tutorialStep = 2;
     sfx.playPickup();
     spawnParticles(pal.x, pal.y, pal.items[pal.items.length - 1].color, 10);
 
@@ -547,6 +594,11 @@ function handleForkAction() {
         state.recentlyClearedBayId = bay.id;
         state.money += 10;
         state.deliveredCount++;
+        if (state.tutorialStep === 1 || state.tutorialStep === 2) {
+          state.tutorialStep = 3;
+          state.tutorialFinishTimer = 4.2;
+          storeSet(TUTORIAL_KEY, '1');
+        }
         sfx.playCash();
         spawnParticles(fx, fy, bay.color, 18);
         addFloatText(fx, fy - 24, '+¥10  ' + bay.id + ' 装车完成!', '#fde047');
@@ -623,16 +675,21 @@ function triggerHorn() {
 function updatePlayer(dt) {
   const p = state.player;
   const carryFactor = p.carrying ? 0.92 : 1.0;
-  const maxFwd = 176 * carryFactor;
+  state.corridorClear = checkCorridorClear();
+  const isBoostActive = Boolean(touchInput.boost && state.corridorClear && !touchInput.joyRev);
+  p.boosting = isBoostActive;
+
+  const boostMult = isBoostActive ? 1.55 : 1.0;
+  const maxFwd = 176 * carryFactor * boostMult;
   const maxRev = 110 * carryFactor;
-  const accel = 305;
+  const accel = 305 * (isBoostActive ? 1.55 : 1.0);
   const brakeDecel = 430;
   const drag = 240;
   const maxSteer = 0.85;
 
   const joyMag = Math.hypot(touchInput.joyX, touchInput.joyY);
 
-  if (state.touchMode === 'joystick' && (joyMag > 0.12 || touchInput.joyRev)) {
+  if (state.touchMode === 'joystick' && (joyMag > 0.12 || touchInput.joyRev || isBoostActive)) {
     if (touchInput.joyRev) {
       const targetSpd = -maxRev * 0.88;
       p.speed = lerp(p.speed, targetSpd, Math.min(1, dt * 7));
@@ -642,7 +699,7 @@ function updatePlayer(dt) {
       p.angle = wrapAngle(p.angle + angVel * dt);
       p.x += Math.cos(p.angle) * p.speed * dt;
       p.y += Math.sin(p.angle) * p.speed * dt;
-    } else {
+    } else if (joyMag > 0.12) {
       const desiredAng = Math.atan2(touchInput.joyY, touchInput.joyX);
       const diff = wrapAngle(desiredAng - p.angle);
       const turnStep = clamp(diff, -5.6 * dt, 5.6 * dt);
@@ -650,10 +707,16 @@ function updatePlayer(dt) {
       p.steerAngle = clamp(diff * 0.9, -maxSteer, maxSteer);
 
       const turnSlow = Math.abs(diff) > 1.35 ? 0.42 : (Math.abs(diff) > 0.65 ? 0.72 : 1.0);
-      const targetSpd = clamp(joyMag, 0, 1) * maxFwd * turnSlow;
+      const targetSpd = (isBoostActive ? 1.0 : clamp(joyMag, 0, 1)) * maxFwd * turnSlow;
       if (p.speed < targetSpd) p.speed = Math.min(targetSpd, p.speed + accel * 1.15 * dt);
       else p.speed = Math.max(targetSpd, p.speed - brakeDecel * dt);
 
+      p.x += Math.cos(p.angle) * p.speed * dt;
+      p.y += Math.sin(p.angle) * p.speed * dt;
+    } else {
+      // Holding ⚡ 加速 straight ahead even without moving joystick!
+      p.steerAngle = lerp(p.steerAngle, 0, Math.min(1, dt * 10));
+      p.speed = Math.min(maxFwd, p.speed + accel * 1.15 * dt);
       p.x += Math.cos(p.angle) * p.speed * dt;
       p.y += Math.sin(p.angle) * p.speed * dt;
     }
@@ -666,7 +729,8 @@ function updatePlayer(dt) {
       else p.steerAngle -= Math.sign(p.steerAngle) * cRate * dt;
     }
 
-    const throttleVal = state.touchMode === 'lever' ? touchInput.throttleAxis : 0;
+    const leverThrottle = state.touchMode === 'lever' ? touchInput.throttleAxis : 0;
+    const throttleVal = isBoostActive ? 1.0 : leverThrottle;
     if (Math.abs(throttleVal) > 0.02) {
       const targetSpd = throttleVal > 0 ? (throttleVal * maxFwd) : (throttleVal * maxRev);
       if (Math.sign(targetSpd) !== Math.sign(p.speed) && Math.abs(p.speed) > 4) {
@@ -694,6 +758,20 @@ function updatePlayer(dt) {
       p.x = px + Math.cos(newAng) * md - Math.cos(newAng) * pivotOffset;
       p.y = py + Math.sin(newAng) * md - Math.sin(newAng) * pivotOffset;
     }
+  }
+
+  // Turbo exhaust particles when boosting!
+  if (isBoostActive && Math.abs(p.speed) > 80 && Math.random() < 0.72) {
+    const bx = p.x - Math.cos(p.angle) * 24 + (Math.random() - 0.5) * 10;
+    const by = p.y - Math.sin(p.angle) * 24 + (Math.random() - 0.5) * 10;
+    state.particles.push({
+      x: bx, y: by,
+      vx: -Math.cos(p.angle) * (70 + Math.random() * 55),
+      vy: -Math.sin(p.angle) * (70 + Math.random() * 55),
+      r: 2.4 + Math.random() * 2.2,
+      color: Math.random() < 0.5 ? '#38bdf8' : '#fde047',
+      life: 0.55
+    });
   }
 
   p.forkLift = lerp(p.forkLift, p.carrying ? 1 : 0, Math.min(1, dt * 10));
@@ -747,7 +825,7 @@ function updatePlayer(dt) {
     addViolation('💥 剐蹭货垛', pickRand(RANTS_BUMP), hit.px, hit.py);
   }
 
-  sfx.updateMotor(Math.abs(p.speed), p.speed < -2, dt, state.phase === 'playing');
+  sfx.updateMotor(Math.abs(p.speed), p.speed < -2, dt, state.phase === 'playing', p.boosting);
 }
 
 function updateAIs(dt) {
@@ -894,6 +972,10 @@ function updateEffects(dt) {
   state.beaconPhase += dt * 7.5;
   if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
   if (state.timerFlash > 0) state.timerFlash = Math.max(0, state.timerFlash - dt);
+  if (state.tutorialStep === 3 && state.tutorialFinishTimer > 0) {
+    state.tutorialFinishTimer -= dt;
+    if (state.tutorialFinishTimer <= 0) state.tutorialStep = 0;
+  }
   if (state.speechBubble) {
     state.speechBubble.timer -= dt;
     if (state.speechBubble.timer <= 0) state.speechBubble = null;
@@ -978,6 +1060,10 @@ function step(dt) {
     updateEffects(dt);
   } else if (state.phase === 'violation') {
     if (state.timerFlash > 0) state.timerFlash = Math.max(0, state.timerFlash - dt);
+  if (state.tutorialStep === 3 && state.tutorialFinishTimer > 0) {
+    state.tutorialFinishTimer -= dt;
+    if (state.tutorialFinishTimer <= 0) state.tutorialStep = 0;
+  }
   } else {
     state.beaconPhase += dt * 5;
   }
@@ -1033,6 +1119,7 @@ module.exports = {
   cycleTouchMode,
   toggleSound,
   resetActiveInputs,
+  skipTutorial,
   initWorldPreview,
   startGame,
   showMenu,

@@ -396,6 +396,18 @@ function drawForklift(g, f, isPlayer) {
     g.globalAlpha = blink;
   }
 
+  if (isPlayer && f.boosting) {
+    g.save();
+    g.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+    g.lineWidth = 2.6;
+    g.beginPath();
+    g.moveTo(-26, -9); g.lineTo(-44 - Math.random() * 14, -9);
+    g.moveTo(-26, 0);  g.lineTo(-50 - Math.random() * 16, 0);
+    g.moveTo(-26, 9);  g.lineTo(-44 - Math.random() * 14, 9);
+    g.stroke();
+    g.restore();
+  }
+
   if (isPlayer && f.hornTimer > 0) {
     const prog = 1 - f.hornTimer / 0.65;
     g.strokeStyle = 'rgba(250, 204, 21, ' + ((1 - prog) * 0.75) + ')';

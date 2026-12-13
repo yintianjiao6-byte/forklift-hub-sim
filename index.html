@@ -371,6 +371,44 @@
   .tc-joy-rev.pressed {
     background: rgba(239, 68, 68, 0.48); border-color: #f87171; color: #fff;
   }
+  .touch-right-stack {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .tc-boost {
+    width: 82px; height: 52px; font-size: 12px; border-radius: 14px;
+    border-color: rgba(100,116,139,0.45); background: rgba(15,23,42,0.68); color: #64748b;
+  }
+  .tc-boost small { font-size: 9px; font-weight: 700; opacity: 0.9; }
+  .tc-boost.clear {
+    border-color: #38bdf8; background: rgba(2,132,199,0.72); color: #fff;
+    box-shadow: 0 0 16px rgba(56,189,248,0.45);
+  }
+  .tc-boost.boosting {
+    border-color: #fef08a; background: rgba(14,165,233,0.95); color: #fef08a;
+    transform: scale(0.96); box-shadow: 0 0 22px rgba(250,204,21,0.6);
+  }
+  .quick-guide {
+    background: rgba(56,189,248,0.13); border: 1px solid rgba(56,189,248,0.4);
+    border-radius: 8px; padding: 5px 8px; margin-bottom: 8px;
+    font-size: 10.5px; font-weight: 800; color: #bae6fd; text-align: center;
+  }
+  #tutorial-bar {
+    position: absolute; left: 50%; top: 10px; transform: translateX(-50%);
+    z-index: 25; display: none; align-items: center; gap: 8px;
+    max-width: calc(100% - 20px);
+    background: rgba(12, 45, 72, 0.94); border: 1.5px solid #38bdf8;
+    border-radius: 12px; padding: 6px 10px;
+    font-size: 11.5px; font-weight: 800; color: #fff;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.45);
+  }
+  #tutorial-bar.show { display: flex; }
+  #tutorial-bar.step2 { background: rgba(42,30,10,0.94); border-color: #facc15; }
+  #tutorial-bar.step3 { background: rgba(6,60,42,0.94); border-color: #4ade80; }
+  #tut-skip {
+    background: rgba(148,163,184,0.24); border: none; color: #cbd5e1;
+    border-radius: 6px; padding: 3px 7px; font-size: 10px; font-weight: 800;
+    cursor: pointer; flex-shrink: 0;
+  }
 
   /* --- Mode 1: Hydraulic Lever Controls (推杆模式) --- */
   #steer-track {
@@ -789,6 +827,12 @@
       <div class="spd-read"><span id="hud-speed">0</span> <small>km/h</small></div>
     </div>
 
+    <!-- First-Time Guided Tutorial Bar -->
+    <div id="tutorial-bar">
+      <span id="tut-text">👆 新手第1步：开到蓝色待叉区托盘前，点【📦叉货】</span>
+      <button id="tut-skip" type="button">跳过</button>
+    </div>
+
     <!-- Toasts -->
     <div id="toast-area"></div>
 
@@ -801,6 +845,7 @@
       <span><span class="kbd">A/D</span>转向</span>
       <span><span class="kbd">空格</span>叉/卸货</span>
       <span><span class="kbd">Shift</span>龟速</span>
+      <span><span class="kbd">F</span>直道加速</span>
       <span><span class="kbd">H</span>鸣笛</span>
       <span><span class="kbd">V</span>特写/标准/全景</span>
     </div>
@@ -822,7 +867,10 @@
       </div>
 
       <div class="touch-right">
-        <button class="tc-btn tc-fork" id="tc-fork">📦<br>叉货/卸货</button>
+        <div class="touch-right-stack">
+          <button class="tc-btn tc-boost" id="tc-boost"><span>⚡ 遇阻</span><small>前方有障碍</small></button>
+          <button class="tc-btn tc-fork" id="tc-fork">📦<br>叉货/卸货</button>
+        </div>
         <!-- Lever mode: vertical hydraulic throttle slider (up=fwd, down=rev) -->
         <div id="throttle-track" class="only-lever">
           <span class="tl-up">▲ 前进</span>
@@ -845,6 +893,8 @@
             <p>每卸对 1 票立赚 +¥10 · 选好打工人角色与班次立即发车！</p>
           </div>
         </div>
+
+        <div class="quick-guide">玩法：① 蓝区点【📦叉货】→ ② 闪烁库位点【📥卸货】→ ③ 通道畅通按【⚡加速】</div>
 
         <div class="section-label">选择你的打工人角色（公平竞技 · 专属头像晒战绩）</div>
         <div class="char-grid" id="char-selector"></div>
@@ -1642,13 +1692,13 @@
         this._bgmLead(t, midi, stepDur * lenSteps * 0.95, track.leadVol, track.leadWave, track.leadCut);
       }
     }
-    updateMotor(speedAbs, isRev, dt, active) {
+    updateMotor(speedAbs, isRev, dt, active, boosting = false) {
       if (!this.ctx || !this.motorGain) return;
       const now = this.ctx.currentTime;
       if (!this.enabled || !active) { this.motorGain.gain.setTargetAtTime(0, now, 0.05); return; }
-      const ratio = Math.min(1, speedAbs / 160);
-      this.motorOsc.frequency.setTargetAtTime(56 + ratio * 135, now, 0.05);
-      this.motorGain.gain.setTargetAtTime(0.01 + ratio * 0.025, now, 0.05);
+      const ratio = Math.min(1.55, speedAbs / 160);
+      this.motorOsc.frequency.setTargetAtTime(56 + ratio * 135 + (boosting ? 48 : 0), now, 0.05);
+      this.motorGain.gain.setTargetAtTime(0.01 + Math.min(1, ratio) * 0.025 + (boosting ? 0.008 : 0), now, 0.05);
       if (isRev && speedAbs > 8) {
         this.revTimer -= dt;
         if (this.revTimer <= 0) { this.revTimer = 0.52; this.tone(1180, 0.14, 'square', 0.04); }
@@ -1910,8 +1960,10 @@
     throttleAxis: 0, // -1..+1 (lever mode vertical slider: +fwd, -rev)
     joyX: 0,         // -1..+1 (joystick mode 360° vector)
     joyY: 0,
-    joyRev: false    // joystick mode dedicated reverse button
+    joyRev: false,   // joystick mode dedicated reverse button
+    boost: false     // hold ⚡ boost button when corridor is clear
   };
+  const TUTORIAL_KEY = 'forklift_tutorial_done_v1';
   const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.innerWidth <= 820;
   const TOUCH_MODE_KEY = 'forklift_touch_mode_v1';
   function getSavedTouchMode() {
@@ -2334,7 +2386,10 @@
     floatTexts: [],
     speechBubble: null,
     ambientRantTimer: 14,
-    workerRantTimer: 4
+    workerRantTimer: 4,
+    corridorClear: false,
+    tutorialStep: 0,
+    tutorialFinishTimer: 0
   };
 
   // =========================================================================
@@ -2618,7 +2673,8 @@
       forkLift: 0,
       hornTimer: 0,
       hitCooldown: 0,
-      vehicleInvuln: 0 // seconds of ghost/invulnerability against other forklifts
+      vehicleInvuln: 0, // seconds of ghost/invulnerability against other forklifts
+      boosting: false
     };
   }
 
@@ -2757,6 +2813,11 @@
     state.speechBubble = null;
     state.ambientRantTimer = 14;
     state.workerRantTimer = 3.5;
+    state.corridorClear = false;
+    let tutDone = false;
+    try { tutDone = localStorage.getItem(TUTORIAL_KEY) === '1'; } catch (_) {}
+    state.tutorialStep = tutDone ? 0 : 1;
+    state.tutorialFinishTimer = 0;
 
     state.player = createPlayer();
     state.ais = createAIs();
@@ -2941,7 +3002,35 @@
     touchInput.joyX = 0;
     touchInput.joyY = 0;
     touchInput.joyRev = false;
+    touchInput.boost = false;
     updateTouchVisuals();
+  }
+
+  function skipTutorial() {
+    state.tutorialStep = 0;
+    state.tutorialFinishTimer = 0;
+    try { localStorage.setItem(TUTORIAL_KEY, '1'); } catch (_) {}
+    updateTutorialUI();
+  }
+
+  function checkCorridorClear() {
+    const p = state.player;
+    if (!p || p.speed < -2 || touchInput.joyRev) return false;
+    const cos = Math.cos(p.angle), sin = Math.sin(p.angle);
+    const probes = [48, 76, 106, 134];
+    for (const d of probes) {
+      const px = p.x + cos * d, py = p.y + sin * d, r = 16.5;
+      for (const rect of STATIC_WALLS) if (resolveCircleRect(px, py, r, rect)) return false;
+      for (const b of BAYS) {
+        if (isBayOpen(b.id)) continue;
+        if (resolveCircleRect(px, py, r, b.solid)) return false;
+      }
+      if (p.vehicleInvuln <= 0) {
+        for (const ai of state.ais) if (dist(px, py, ai.x, ai.y) < 34) return false;
+      }
+      for (const w of state.workers) if (dist(px, py, w.x, w.y) < 28) return false;
+    }
+    return true;
   }
 
   // =========================================================================
@@ -2989,6 +3078,7 @@
       }
       p.carrying = pal;
       state.pallets = state.pallets.filter(item => item.id !== pal.id);
+      if (state.tutorialStep === 1) state.tutorialStep = 2;
       sfx.playPickup();
       spawnParticles(pal.x, pal.y, pal.items[pal.items.length - 1].color, 10);
 
@@ -3030,6 +3120,11 @@
           state.recentlyClearedBayId = bay.id; // keep open until forklift exits bay!
           state.money += 10;
           state.deliveredCount++;
+          if (state.tutorialStep === 1 || state.tutorialStep === 2) {
+            state.tutorialStep = 3;
+            state.tutorialFinishTimer = 4.2;
+            try { localStorage.setItem(TUTORIAL_KEY, '1'); } catch (_) {}
+          }
           sfx.playCash();
           spawnParticles(fx, fy, bay.color, 18);
           addFloatText(fx, fy - 24, `+¥10  ${bay.id} 装车完成!`, '#fde047');
@@ -3118,9 +3213,15 @@
 
     const carryFactor = p.carrying ? 0.92 : 1.0;
     const slowFactor = slowMode ? 0.45 : 1.0;
-    const maxFwd = 176 * carryFactor * slowFactor;
+    state.corridorClear = checkCorridorClear();
+    const wantBoost = Boolean((touchInput.boost || keys['KeyF']) && !slowMode && !touchInput.joyRev);
+    const isBoostActive = wantBoost && state.corridorClear;
+    p.boosting = isBoostActive;
+    const boostMult = isBoostActive ? 1.55 : 1.0;
+
+    const maxFwd = 176 * carryFactor * slowFactor * boostMult;
     const maxRev = 110 * carryFactor * slowFactor;
-    const accel = 305 * (slowMode ? 0.72 : 1.0);
+    const accel = 305 * (slowMode ? 0.72 : (isBoostActive ? 1.55 : 1.0));
     const brakeDecel = 430;
     const drag = 240;
     const maxSteer = 0.85;
@@ -3128,8 +3229,8 @@
     const usingJoystick = state.touchVisible && state.touchMode === 'joystick' && kbThrottle === 0 && kbSteer === 0;
     const joyMag = Math.hypot(touchInput.joyX, touchInput.joyY);
 
-    if (usingJoystick && (joyMag > 0.12 || touchInput.joyRev)) {
-      // ===== 360° Joystick Mode (王者荣耀指哪开哪手感 + 独立倒车键) =====
+    if (usingJoystick && (joyMag > 0.12 || touchInput.joyRev || isBoostActive)) {
+      // ===== 360° Joystick Mode (王者荣耀指哪开哪手感 + 独立倒车键 + 直道加速) =====
       if (touchInput.joyRev) {
         // Dedicated reverse button: back straight out cleanly, optional stick steer
         const targetSpd = -maxRev * 0.88;
@@ -3140,7 +3241,7 @@
         p.angle = wrapAngle(p.angle + angVel * dt);
         p.x += Math.cos(p.angle) * p.speed * dt;
         p.y += Math.sin(p.angle) * p.speed * dt;
-      } else {
+      } else if (joyMag > 0.12) {
         // Point-to-drive: smoothly align forklift toward joystick angle & drive proportionally
         const desiredAng = Math.atan2(touchInput.joyY, touchInput.joyX);
         const diff = wrapAngle(desiredAng - p.angle);
@@ -3150,10 +3251,15 @@
 
         // Gently slow down during sharp >80° turns so narrow corridors feel super crisp!
         const turnSlow = Math.abs(diff) > 1.35 ? 0.42 : (Math.abs(diff) > 0.65 ? 0.72 : 1.0);
-        const targetSpd = clamp(joyMag, 0, 1) * maxFwd * turnSlow;
+        const targetSpd = (isBoostActive ? 1.0 : clamp(joyMag, 0, 1)) * maxFwd * turnSlow;
         if (p.speed < targetSpd) p.speed = Math.min(targetSpd, p.speed + accel * 1.15 * dt);
         else p.speed = Math.max(targetSpd, p.speed - brakeDecel * dt);
 
+        p.x += Math.cos(p.angle) * p.speed * dt;
+        p.y += Math.sin(p.angle) * p.speed * dt;
+      } else {
+        p.steerAngle = lerp(p.steerAngle, 0, Math.min(1, dt * 10));
+        p.speed = Math.min(maxFwd, p.speed + accel * 1.15 * dt);
         p.x += Math.cos(p.angle) * p.speed * dt;
         p.y += Math.sin(p.angle) * p.speed * dt;
       }
@@ -3172,7 +3278,8 @@
         else p.steerAngle -= Math.sign(p.steerAngle) * cRate * dt;
       }
 
-      const throttleVal = kbThrottle !== 0 ? kbThrottle : (state.touchVisible && state.touchMode === 'lever' ? touchInput.throttleAxis : 0);
+      const baseThrottle = kbThrottle !== 0 ? kbThrottle : (state.touchVisible && state.touchMode === 'lever' ? touchInput.throttleAxis : 0);
+      const throttleVal = isBoostActive ? 1.0 : baseThrottle;
 
       if (Math.abs(throttleVal) > 0.02) {
         const targetSpd = throttleVal > 0 ? (throttleVal * maxFwd) : (throttleVal * maxRev);
@@ -3258,7 +3365,20 @@
       addViolation('💥 剐蹭货垛', pickRand(RANTS_BUMP), hit.px, hit.py);
     }
 
-    sfx.updateMotor(Math.abs(p.speed), p.speed < -2, dt, state.phase === 'playing');
+    if (isBoostActive && Math.abs(p.speed) > 80 && Math.random() < 0.72) {
+      const bx = p.x - Math.cos(p.angle) * 24 + (Math.random() - 0.5) * 10;
+      const by = p.y - Math.sin(p.angle) * 24 + (Math.random() - 0.5) * 10;
+      state.particles.push({
+        x: bx, y: by,
+        vx: -Math.cos(p.angle) * (70 + Math.random() * 55),
+        vy: -Math.sin(p.angle) * (70 + Math.random() * 55),
+        r: 2.4 + Math.random() * 2.2,
+        color: Math.random() < 0.5 ? '#38bdf8' : '#fde047',
+        life: 0.55
+      });
+    }
+
+    sfx.updateMotor(Math.abs(p.speed), p.speed < -2, dt, state.phase === 'playing', p.boosting);
   }
 
   function updateAIs(dt) {
@@ -3410,6 +3530,10 @@
     state.elapsed += dt;
     state.beaconPhase += dt * 7.5;
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
+    if (state.tutorialStep === 3 && state.tutorialFinishTimer > 0) {
+      state.tutorialFinishTimer -= dt;
+      if (state.tutorialFinishTimer <= 0) state.tutorialStep = 0;
+    }
     if (state.speechBubble) {
       state.speechBubble.timer -= dt;
       if (state.speechBubble.timer <= 0) state.speechBubble = null;
@@ -3751,6 +3875,18 @@
       g.globalAlpha = blink;
     }
 
+    if (isPlayer && f.boosting) {
+      g.save();
+      g.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+      g.lineWidth = 2.6;
+      g.beginPath();
+      g.moveTo(-26, -9); g.lineTo(-44 - Math.random() * 14, -9);
+      g.moveTo(-26, 0);  g.lineTo(-50 - Math.random() * 16, 0);
+      g.moveTo(-26, 9);  g.lineTo(-44 - Math.random() * 14, 9);
+      g.stroke();
+      g.restore();
+    }
+
     if (isPlayer && f.hornTimer > 0) {
       const prog = 1 - f.hornTimer / 0.65;
       g.strokeStyle = `rgba(250, 204, 21, ${(1 - prog) * 0.75})`;
@@ -3974,9 +4110,20 @@
     const p = state.player;
     const kmh = Math.round((Math.abs(p.speed) / 176) * 15);
     elSpeed.textContent = kmh;
-    if (p.speed > 2) { elGear.textContent = 'D'; elGear.classList.remove('rev'); }
+    if (p.boosting) { elGear.textContent = '⚡'; elGear.classList.remove('rev'); }
+    else if (p.speed > 2) { elGear.textContent = 'D'; elGear.classList.remove('rev'); }
     else if (p.speed < -2) { elGear.textContent = 'R'; elGear.classList.add('rev'); }
     else { elGear.textContent = 'N'; elGear.classList.remove('rev'); }
+
+    const elBoost = document.getElementById('tc-boost');
+    if (elBoost) {
+      elBoost.classList.toggle('clear', Boolean(state.corridorClear));
+      elBoost.classList.toggle('boosting', Boolean(p.boosting));
+      elBoost.innerHTML = p.boosting
+        ? '<span>⚡ 冲刺!</span><small>全速推进中</small>'
+        : (state.corridorClear ? '<span>⚡ 加速</span><small>按住直道冲</small>' : '<span>⚡ 遇阻</span><small>前方有障碍</small>');
+    }
+    updateTutorialUI();
 
     const fx = p.x + Math.cos(p.angle) * 32;
     const fy = p.y + Math.sin(p.angle) * 32;
@@ -4017,6 +4164,27 @@
       }
     }
     elTcFork.classList.toggle('ready', ready);
+  }
+
+  function updateTutorialUI() {
+    const bar = document.getElementById('tutorial-bar');
+    const txt = document.getElementById('tut-text');
+    if (!bar || !txt) return;
+    if (state.phase !== 'playing' || state.tutorialStep <= 0) {
+      bar.className = '';
+      return;
+    }
+    if (state.tutorialStep === 1) {
+      bar.className = 'show';
+      txt.textContent = '👆 新手第1步：开到蓝色【待叉区】托盘前，点【📦叉货】';
+    } else if (state.tutorialStep === 2) {
+      bar.className = 'show step2';
+      const tid = getActiveTargetBayId() || '亮灯库位';
+      txt.textContent = `🎯 新手第2步：跟着箭头开进闪烁【${tid}】，点【📥卸货】+¥10`;
+    } else {
+      bar.className = 'show step3';
+      txt.textContent = '🎉 上手成功！躲开其他车和红马甲，通道畅通按【⚡加速】冲刺！';
+    }
   }
 
   function updateCargoCard() {
@@ -4223,6 +4391,22 @@
   elJoyRev.addEventListener('pointerup', endJoyRev);
   elJoyRev.addEventListener('pointercancel', endJoyRev);
   elJoyRev.addEventListener('lostpointercapture', endJoyRev);
+
+  const elTcBoost = document.getElementById('tc-boost');
+  elTcBoost.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); sfx.unlockWeChatAudio();
+    if (!state.corridorClear) {
+      showToast('❗ 前方有障碍，通道通畅才能加速！', 'warn');
+      return;
+    }
+    try { elTcBoost.setPointerCapture(e.pointerId); } catch (_) {}
+    touchInput.boost = true;
+  });
+  const endBoost = () => { touchInput.boost = false; };
+  elTcBoost.addEventListener('pointerup', endBoost);
+  elTcBoost.addEventListener('pointercancel', endBoost);
+  elTcBoost.addEventListener('lostpointercapture', endBoost);
+  document.getElementById('tut-skip').addEventListener('click', skipTutorial);
 
   document.getElementById('tc-fork').addEventListener('pointerdown', (e) => {
     e.preventDefault(); sfx.unlockWeChatAudio(); handleForkAction();

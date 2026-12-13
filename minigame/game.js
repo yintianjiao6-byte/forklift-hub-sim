@@ -38,7 +38,7 @@ function readScreenMetrics() {
     }
   } catch (_) {}
 
-  return { W, H, dpr, menuTop, menuBottom, menuLeft, bottomSafe: safeBottom };
+  return { W, H, dpr, statusBar, menuTop, menuBottom, menuLeft, bottomSafe: safeBottom };
 }
 
 let metrics = readScreenMetrics();

@@ -353,7 +353,7 @@ class SoundEngine {
     }
   }
 
-  updateMotor(speedAbs, isRev, dt, active) {
+  updateMotor(speedAbs, isRev, dt, active, boosting) {
     if (!this.ctx || !this.motorGain) return;
     try {
       const now = this.ctx.currentTime;
@@ -361,9 +361,10 @@ class SoundEngine {
         this.motorGain.gain.setTargetAtTime(0, now, 0.05);
         return;
       }
-      const ratio = Math.min(1, speedAbs / 160);
-      this.motorOsc.frequency.setTargetAtTime(56 + ratio * 135, now, 0.05);
-      this.motorGain.gain.setTargetAtTime(0.01 + ratio * 0.025, now, 0.05);
+      const ratio = Math.min(1.55, speedAbs / 160);
+      const boostPitch = boosting ? 48 : 0;
+      this.motorOsc.frequency.setTargetAtTime(56 + ratio * 135 + boostPitch, now, 0.05);
+      this.motorGain.gain.setTargetAtTime(0.01 + Math.min(1, ratio) * 0.025 + (boosting ? 0.008 : 0), now, 0.05);
       if (isRev && speedAbs > 8) {
         this.revTimer -= dt;
         if (this.revTimer <= 0) {
